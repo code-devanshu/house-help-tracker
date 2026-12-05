@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { AppData, Deduction, PersonCountEntry, SalaryConfig, ShiftEntry } from "@/lib/storage/schema";
+import type { AppData, Deduction, SalaryConfig, ShiftEntry } from "@/lib/storage/schema";
 import { buildPersonSegments, calculateSalary, daysInMonthFromKey, type SalaryBreakdown } from "@/lib/salary/calcSalary";
 import { LangToggle } from "./LangToggle";
 
@@ -218,9 +218,9 @@ export default async function ShareWorkerPage({ params, searchParams }: PageProp
     const memberSavedOff = pickNum(memberCfg, ["paidOffAllowance", "paidOff", "offAllowance", "paidOffDays"], 0);
     const memberPerPersonRate = pickNum(memberCfg, ["perPersonRate"], 0);
     const memberMonthData = buildMonthData(memberEntries, monthKey);
-    const personCountEntries = (app.personCountLog ?? []).filter((p) => p.monthKey === monthKey);
+    // whole log: usual counts carry over from earlier months, exceptions apply only inside their dates
     const personSegments = memberPerPersonRate > 0
-      ? buildPersonSegments(monthKey, personCountEntries, memberEntries)
+      ? buildPersonSegments(monthKey, app.personCountLog ?? [], memberEntries)
       : [];
     const memberSalary = calculateSalary({
       monthKey,

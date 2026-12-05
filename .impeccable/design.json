@@ -1,0 +1,853 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T13:34:34+00:00",
+  "title": "Design System: House Help Tracker",
+  "extensions": {
+    "themes": {
+      "light": "Tokens on :root (frontmatter values).",
+      "dark": "Tokens re-declared on .dark; see colorMeta.<token>.dark. band-ink trio, glow colours and accent-ink semantics carry over."
+    },
+    "colorMeta": {
+      "band": {
+        "role": "primary",
+        "displayName": "Deep Indigo Band",
+        "canonical": "#24206e",
+        "cssVar": "--band",
+        "tonalRamp": [
+          "#07022d",
+          "#1c1c52",
+          "#36397b",
+          "#5258a6",
+          "#717acb",
+          "#949ee9",
+          "#bac4ff",
+          "#e0eaff"
+        ],
+        "dark": "#1b1858"
+      },
+      "band-2": {
+        "role": "primary",
+        "displayName": "Band Raise",
+        "canonical": "#2f2a88",
+        "cssVar": "--band-2",
+        "tonalRamp": [
+          "#080032",
+          "#1c1859",
+          "#353683",
+          "#5054b0",
+          "#7077d6",
+          "#939cf4",
+          "#b8c2ff",
+          "#dfe9ff"
+        ],
+        "dark": "#26227a"
+      },
+      "band-ink": {
+        "role": "primary",
+        "displayName": "Band White",
+        "canonical": "#ffffff",
+        "cssVar": "--band-ink",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "band-ink-2": {
+        "role": "primary",
+        "displayName": "Lavender Mist",
+        "canonical": "#cfcdf5",
+        "cssVar": "--band-ink-2",
+        "tonalRamp": [
+          "#0a0819",
+          "#242238",
+          "#403e5a",
+          "#5f5d7e",
+          "#807ea1",
+          "#a3a1c1",
+          "#c7c6e3",
+          "#ecebff"
+        ]
+      },
+      "band-ink-3": {
+        "role": "primary",
+        "displayName": "Dusk Lavender",
+        "canonical": "#a3a0de",
+        "cssVar": "--band-ink-3",
+        "tonalRamp": [
+          "#0a0621",
+          "#231f43",
+          "#3f3b68",
+          "#5d598f",
+          "#7e7bb3",
+          "#a19fd3",
+          "#c5c4f3",
+          "#ebeaff"
+        ]
+      },
+      "band-rule": {
+        "role": "primary",
+        "displayName": "Band Hairline",
+        "canonical": "rgb(255 255 255 / 0.14)",
+        "cssVar": "--band-rule",
+        "dark": "rgb(255 255 255 / 0.1)"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Receipt Indigo",
+        "canonical": "#4338ca",
+        "cssVar": "--accent",
+        "tonalRamp": [
+          "#0b0043",
+          "#1c036f",
+          "#32289f",
+          "#4c48d1",
+          "#696df8",
+          "#8b96ff",
+          "#b0beff",
+          "#d7e6ff"
+        ],
+        "dark": "#a39dff"
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Receipt Indigo Deep",
+        "canonical": "#3730a3",
+        "cssVar": "--accent-hover",
+        "tonalRamp": [
+          "#090039",
+          "#1b1262",
+          "#33318f",
+          "#4e50be",
+          "#6c73e4",
+          "#8f9aff",
+          "#b4c1ff",
+          "#dbe8ff"
+        ],
+        "dark": "#bbb6ff"
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "On Accent",
+        "canonical": "#ffffff",
+        "cssVar": "--accent-ink",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ],
+        "dark": "#0b0a1a"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "#f3f4f9",
+        "cssVar": "--ground",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#242528",
+          "#414246",
+          "#606165",
+          "#818286",
+          "#a4a5a9",
+          "#c8c9ce",
+          "#edeef3"
+        ],
+        "dark": "#0b0a1a"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "cssVar": "--surface",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ],
+        "dark": "#131228"
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#f7f7fc",
+        "cssVar": "--surface-2",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#252528",
+          "#414145",
+          "#616165",
+          "#828286",
+          "#a4a4a9",
+          "#c8c8cd",
+          "#eeeef3"
+        ],
+        "dark": "#1a1935"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e2e3ee",
+        "cssVar": "--rule",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#24242a",
+          "#414149",
+          "#606069",
+          "#81818b",
+          "#a3a4ad",
+          "#c8c8d0",
+          "#edeef5"
+        ],
+        "dark": "#262547"
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Firm Hairline",
+        "canonical": "#c9cbdf",
+        "cssVar": "--rule-strong",
+        "tonalRamp": [
+          "#0a0a13",
+          "#23242f",
+          "#40414f",
+          "#5e6070",
+          "#7f8192",
+          "#a2a4b4",
+          "#c6c8d7",
+          "#ecedfb"
+        ],
+        "dark": "#37365e"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Indigo Ink",
+        "canonical": "#121230",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#08091a",
+          "#21233a",
+          "#3d3f5c",
+          "#5b5e80",
+          "#7b7fa3",
+          "#9ea2c4",
+          "#c3c7e6",
+          "#e9ecff"
+        ],
+        "dark": "#ededf8"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Indigo Ink Secondary",
+        "canonical": "#4b4d70",
+        "cssVar": "--ink-2",
+        "tonalRamp": [
+          "#09091a",
+          "#212239",
+          "#3d3f5c",
+          "#5b5e80",
+          "#7c7fa3",
+          "#9fa2c4",
+          "#c4c7e5",
+          "#eaecff"
+        ],
+        "dark": "#b6b7d5"
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Indigo Ink Muted",
+        "canonical": "#66688a",
+        "cssVar": "--ink-3",
+        "tonalRamp": [
+          "#090919",
+          "#222338",
+          "#3e3f5a",
+          "#5c5e7e",
+          "#7d7fa1",
+          "#a0a2c1",
+          "#c4c7e3",
+          "#eaecff"
+        ],
+        "dark": "#8e8fb2"
+      },
+      "knock": {
+        "role": "neutral",
+        "displayName": "Knock",
+        "canonical": "#ffffff",
+        "cssVar": "--knock",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ],
+        "dark": "#0b0a1a"
+      },
+      "worked": {
+        "role": "secondary",
+        "displayName": "Worked Green",
+        "canonical": "#0f9f55",
+        "cssVar": "--worked",
+        "tonalRamp": [
+          "#001400",
+          "#003302",
+          "#00541a",
+          "#007834",
+          "#1d9b55",
+          "#5bbd7c",
+          "#8cdfa5",
+          "#bbffcf"
+        ],
+        "dark": "#3dd68c"
+      },
+      "worked-tint": {
+        "role": "secondary",
+        "displayName": "Worked Green Tint",
+        "canonical": "#e2f5e9",
+        "cssVar": "--worked-tint",
+        "tonalRamp": [
+          "#060d09",
+          "#1d2822",
+          "#39463e",
+          "#56665c",
+          "#77877d",
+          "#9aa9a0",
+          "#bfcdc4",
+          "#e6f2ea"
+        ],
+        "dark": "rgb(61 214 140 / 0.13)"
+      },
+      "worked-ink": {
+        "role": "secondary",
+        "displayName": "Worked Green Ink",
+        "canonical": "#07693a",
+        "cssVar": "--worked-ink",
+        "tonalRamp": [
+          "#001300",
+          "#003011",
+          "#00502a",
+          "#227245",
+          "#489565",
+          "#73b78b",
+          "#9edab1",
+          "#cafdd9"
+        ],
+        "dark": "#74e8ad"
+      },
+      "worked-glow": {
+        "role": "secondary",
+        "displayName": "Worked Green Glow",
+        "canonical": "#4ee39a",
+        "cssVar": "--worked-glow",
+        "tonalRamp": [
+          "#001500",
+          "#003409",
+          "#005622",
+          "#007a3c",
+          "#009d5d",
+          "#48bf83",
+          "#7fe1ab",
+          "#b1ffd4"
+        ]
+      },
+      "half": {
+        "role": "secondary",
+        "displayName": "Half Amber",
+        "canonical": "#d18406",
+        "cssVar": "--half",
+        "tonalRamp": [
+          "#210000",
+          "#441400",
+          "#6a3000",
+          "#924e00",
+          "#b77000",
+          "#d79645",
+          "#f8bc79",
+          "#ffe4aa"
+        ],
+        "dark": "#f5b23a"
+      },
+      "half-tint": {
+        "role": "secondary",
+        "displayName": "Half Amber Tint",
+        "canonical": "#fcefd6",
+        "cssVar": "--half-tint",
+        "tonalRamp": [
+          "#100a02",
+          "#2b2416",
+          "#4a4130",
+          "#6a604b",
+          "#8c816c",
+          "#aea490",
+          "#d1c8b6",
+          "#f6eede"
+        ],
+        "dark": "rgb(245 178 58 / 0.13)"
+      },
+      "half-ink": {
+        "role": "secondary",
+        "displayName": "Half Amber Ink",
+        "canonical": "#7f4f00",
+        "cssVar": "--half-ink",
+        "tonalRamp": [
+          "#1b0400",
+          "#3b1c00",
+          "#5f3800",
+          "#845616",
+          "#a7773c",
+          "#c89c68",
+          "#eac193",
+          "#ffe8c0"
+        ],
+        "dark": "#fccb6e"
+      },
+      "half-glow": {
+        "role": "secondary",
+        "displayName": "Half Amber Glow",
+        "canonical": "#ffc35a",
+        "cssVar": "--half-glow",
+        "tonalRamp": [
+          "#1d0200",
+          "#3e1b00",
+          "#623700",
+          "#885500",
+          "#ac7700",
+          "#cc9c47",
+          "#edc17a",
+          "#ffe8ab"
+        ]
+      },
+      "absent": {
+        "role": "secondary",
+        "displayName": "Absent Rose",
+        "canonical": "#d92d4c",
+        "cssVar": "--absent",
+        "tonalRamp": [
+          "#2f0000",
+          "#5a0005",
+          "#86001d",
+          "#b50636",
+          "#de3f56",
+          "#ff707d",
+          "#ff9da5",
+          "#ffcace"
+        ],
+        "dark": "#ff5e7a"
+      },
+      "absent-tint": {
+        "role": "secondary",
+        "displayName": "Absent Rose Tint",
+        "canonical": "#fce6ea",
+        "cssVar": "--absent-tint",
+        "tonalRamp": [
+          "#11080a",
+          "#2d2124",
+          "#4c3e40",
+          "#6d5c5f",
+          "#8f7d80",
+          "#b1a0a3",
+          "#d4c4c7",
+          "#f9eaed"
+        ],
+        "dark": "rgb(255 94 122 / 0.13)"
+      },
+      "absent-ink": {
+        "role": "secondary",
+        "displayName": "Absent Rose Ink",
+        "canonical": "#9e1530",
+        "cssVar": "--absent-ink",
+        "tonalRamp": [
+          "#2a0000",
+          "#52000b",
+          "#7c0c23",
+          "#a92c3d",
+          "#d0525d",
+          "#f17d83",
+          "#ffa7aa",
+          "#ffd1d3"
+        ],
+        "dark": "#ff92a5"
+      },
+      "absent-glow": {
+        "role": "secondary",
+        "displayName": "Absent Rose Glow",
+        "canonical": "#ff8098",
+        "cssVar": "--absent-glow",
+        "tonalRamp": [
+          "#270003",
+          "#4e0018",
+          "#771632",
+          "#a3334e",
+          "#ca576f",
+          "#ea8093",
+          "#ffa9b8",
+          "#ffd3e0"
+        ]
+      },
+      "off": {
+        "role": "secondary",
+        "displayName": "Off Slate",
+        "canonical": "#7a7d9c",
+        "cssVar": "--off",
+        "tonalRamp": [
+          "#090918",
+          "#222336",
+          "#3e4057",
+          "#5c5f7b",
+          "#7d809d",
+          "#a0a3be",
+          "#c4c7e0",
+          "#eaedff"
+        ],
+        "dark": "#9395b8"
+      },
+      "off-tint": {
+        "role": "secondary",
+        "displayName": "Off Slate Tint",
+        "canonical": "#ebecf4",
+        "cssVar": "--off-tint",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#242529",
+          "#414247",
+          "#606167",
+          "#818288",
+          "#a4a4ab",
+          "#c8c9ce",
+          "#edeef3"
+        ],
+        "dark": "rgb(147 149 184 / 0.13)"
+      },
+      "off-ink": {
+        "role": "secondary",
+        "displayName": "Off Slate Ink",
+        "canonical": "#4b4d70",
+        "cssVar": "--off-ink",
+        "tonalRamp": [
+          "#09091a",
+          "#212239",
+          "#3d3f5c",
+          "#5b5e80",
+          "#7c7fa3",
+          "#9fa2c4",
+          "#c4c7e5",
+          "#eaecff"
+        ],
+        "dark": "#b6b7d5"
+      },
+      "off-glow": {
+        "role": "secondary",
+        "displayName": "Off Slate Glow",
+        "canonical": "#b9b8e8",
+        "cssVar": "--off-glow",
+        "tonalRamp": [
+          "#0a081c",
+          "#23213c",
+          "#3f3d5f",
+          "#5e5c84",
+          "#7e7da8",
+          "#a1a0c8",
+          "#c5c5e9",
+          "#ebebff"
+        ]
+      }
+    },
+    "avatarSwatches": {
+      "values": [
+        "#5b4bc4",
+        "#0b766c",
+        "#b4410c",
+        "#a81f55",
+        "#2459a0",
+        "#6e5f0f",
+        "#7a3fa0"
+      ],
+      "purpose": "Payee disc fill chosen by name hash; white initials; same in both themes."
+    },
+    "typographyMeta": {
+      "money-hero": {
+        "displayName": "Money Hero",
+        "purpose": "Payable figure in the worker hero (48/60px) and settled receipt (46px); band month total 32/44px. Implemented as .money: font-stretch 112%, weight 760."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Today's date on the roll call (30/38px); worker name in hero (26/30px)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Ground section heads (20px); aside sections 18px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Worker names in rows, sheet titles (19px), button labels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Receipt lines, descriptions, band sublines; inputs at 16px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadata, legends, hints, weekday heads; sentence case, never uppercase-tracked."
+      },
+      "money-row": {
+        "displayName": "Money Row",
+        "purpose": "Every ₹ in line items, advances, row totals; total 24px."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-lift-phone",
+        "value": "0 -12px 40px rgb(10 9 30 / 0.18)",
+        "purpose": "Bottom sheet casting upward."
+      },
+      {
+        "name": "sheet-lift-desktop",
+        "value": "0 24px 60px rgb(10 9 30 / 0.28)",
+        "purpose": "Centred sheet from 640px."
+      },
+      {
+        "name": "toast",
+        "value": "0 14px 36px rgb(10 9 30 / 0.35)",
+        "purpose": "Band-coloured toast."
+      },
+      {
+        "name": "menu",
+        "value": "0 18px 48px rgb(10 9 30 / 0.22)",
+        "purpose": "Account dropdown."
+      },
+      {
+        "name": "segment-thumb",
+        "value": "0 1px 3px rgb(10 9 30 / 0.12)",
+        "purpose": "Selected option in a segmented control."
+      },
+      {
+        "name": "sheet-backdrop",
+        "value": "rgb(10 9 30 / 0.55)",
+        "purpose": "Dialog backdrop, fades in 240ms."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "House easing for stamp, sheets, toasts (--ease-out)."
+      },
+      {
+        "name": "stamp-in",
+        "value": "420ms scale 0.55 → 1.12 → 1",
+        "purpose": "Status glyph or PAID seal stamped on tap/settle."
+      },
+      {
+        "name": "stamp-ring",
+        "value": "560ms opacity 0.55 → 0, scale 0.7 → 1.9",
+        "purpose": "currentColor ring pulse behind a stamp."
+      },
+      {
+        "name": "check-draw",
+        "value": "380ms, 90ms delay, stroke-dashoffset 14 → 0",
+        "purpose": "Tick drawing in on Worked and the seal."
+      },
+      {
+        "name": "sheet-up",
+        "value": "360ms translateY(100%) → 0",
+        "purpose": "Bottom sheet entry on phones."
+      },
+      {
+        "name": "sheet-pop",
+        "value": "260ms translateY(12px) scale(0.98) → none",
+        "purpose": "Centred sheet entry from 640px; toasts at 240ms."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation: none",
+        "purpose": "All of the above disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "content-max",
+        "value": "64rem"
+      }
+    ],
+    "migration": {
+      "notYetMigrated": [
+        "app/dashboard/page.tsx",
+        "app/household/page.tsx"
+      ],
+      "note": "Render inside the new shell but still use raw slate/indigo Tailwind styling; not part of this system."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action on the ground: save, done, add.",
+      "html": "<button class=\"ds-btn-primary\">Save salary</button>",
+      "css": ".ds-btn-primary { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent, #4338ca); color: var(--accent-ink, #fff); font-size: 16px; font-weight: 600; cursor: pointer; transition: background 150ms, transform 150ms; } .ds-btn-primary:hover { background: var(--accent-hover, #3730a3); } .ds-btn-primary:active { transform: scale(0.99); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #4338ca); outline-offset: 2px; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary action beside a primary: cancel, unlock.",
+      "html": "<button class=\"ds-btn-quiet\">Cancel</button>",
+      "css": ".ds-btn-quiet { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid var(--rule, #e2e3ee); background: var(--surface, #fff); color: var(--ink-2, #4b4d70); font-size: 16px; font-weight: 500; cursor: pointer; transition: border-color 150ms, color 150ms; } .ds-btn-quiet:hover { border-color: var(--rule-strong, #c9cbdf); color: var(--ink, #121230); } .ds-btn-quiet:focus-visible { outline: 2px solid var(--accent, #4338ca); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field with Rupee Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled 48px input; focus lifts to Paper with an accent ring.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Monthly salary</span><span class=\"ds-input-wrap\"><span class=\"ds-input-prefix\">₹</span><input class=\"ds-input\" inputmode=\"numeric\" value=\"8400\"></span><span class=\"ds-field-hint\">Pro-rated by the days in the month.</span></label>",
+      "css": ".ds-field { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: grid; gap: 6px; max-width: 320px; } .ds-field-label { font-size: 14px; font-weight: 500; color: var(--ink-2, #4b4d70); } .ds-field-hint { font-size: 13px; line-height: 1.375; color: var(--ink-3, #66688a); } .ds-input-wrap { position: relative; display: block; } .ds-input-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--ink-3, #66688a); pointer-events: none; } .ds-input { font-family: inherit; box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px 0 32px; border-radius: 12px; border: 1px solid var(--rule, #e2e3ee); background: var(--surface-2, #f7f7fc); color: var(--ink, #121230); font-size: 16px; font-variant-numeric: tabular-nums; outline: none; transition: border-color 150ms, background 150ms, box-shadow 150ms; } .ds-input:focus { border-color: var(--accent, #4338ca); background: var(--surface, #fff); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent, #4338ca) 15%, transparent); }"
+    },
+    {
+      "name": "Band Navigation",
+      "kind": "nav",
+      "refersTo": "nav-band-link-active",
+      "description": "Shell header on the indigo band with inline nav (640px and up).",
+      "html": "<header class=\"ds-band-head\"><span class=\"ds-band-brand\">House Help</span><nav class=\"ds-band-nav\"><a href=\"#\" aria-current=\"page\">Workers</a><a href=\"#\">Dashboard</a><a href=\"#\">Household</a></nav></header>",
+      "css": ".ds-band-head { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 16px; background: var(--band, #24206e); color: var(--band-ink, #fff); } .ds-band-brand { font-size: 17px; font-weight: 600; letter-spacing: -0.025em; } .ds-band-nav { display: flex; gap: 4px; } .ds-band-nav a { padding: 6px 12px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--band-ink-2, #cfcdf5); text-decoration: none; transition: background 150ms, color 150ms; } .ds-band-nav a:hover { background: rgb(255 255 255 / 0.08); color: var(--band-ink, #fff); } .ds-band-nav a[aria-current=page] { background: rgb(255 255 255 / 0.14); color: var(--band-ink, #fff); } .ds-band-nav a:focus-visible { outline: 2px solid var(--accent, #4338ca); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Glyph Set",
+      "kind": "custom",
+      "refersTo": "status-selected-worked",
+      "description": "One code per status, readable by shape alone: filled disc, half disc, struck ring, dashed ring.",
+      "html": "<span class=\"ds-glyphs\"><span class=\"ds-g ds-g-worked\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"9\" fill=\"currentColor\"/><path d=\"m6 10.4 2.6 2.6 5.4-5.6\" fill=\"none\" stroke=\"var(--knock, #fff)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Worked</span><span class=\"ds-g ds-g-half\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M10 1.9a8.1 8.1 0 0 0 0 16.2Z\" fill=\"currentColor\"/></svg>Half</span><span class=\"ds-g ds-g-absent\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M4.6 15.4 15.4 4.6\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>Absent</span><span class=\"ds-g ds-g-off\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-dasharray=\"3.2 2.55\"/></svg>Off</span></span>",
+      "css": ".ds-glyphs { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: flex; gap: 16px; font-size: 13px; color: var(--ink-3, #66688a); } .ds-g { display: inline-flex; align-items: center; gap: 6px; } .ds-g svg { display: block; } .ds-g-worked svg { color: var(--worked, #0f9f55); } .ds-g-half svg { color: var(--half, #d18406); } .ds-g-absent svg { color: var(--absent, #d92d4c); } .ds-g-off svg { color: var(--off, #7a7d9c); }"
+    },
+    {
+      "name": "Today Control",
+      "kind": "chip",
+      "refersTo": "status-selected-worked",
+      "description": "Segmented four-status radiogroup on a Mist track; the selected segment takes the status tint.",
+      "html": "<div class=\"ds-today\" role=\"radiogroup\"><button class=\"ds-seg is-on\" aria-checked=\"true\" role=\"radio\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"9\" fill=\"currentColor\"/><path d=\"m6 10.4 2.6 2.6 5.4-5.6\" fill=\"none\" stroke=\"var(--knock, #fff)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button class=\"ds-seg\" role=\"radio\" aria-checked=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M10 1.9a8.1 8.1 0 0 0 0 16.2Z\" fill=\"currentColor\"/></svg></button><button class=\"ds-seg\" role=\"radio\" aria-checked=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M4.6 15.4 15.4 4.6\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg></button><button class=\"ds-seg\" role=\"radio\" aria-checked=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-dasharray=\"3.2 2.55\"/></svg></button></div>",
+      "css": ".ds-today { display: inline-flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--surface-2, #f7f7fc); } .ds-seg { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-3, #66688a); cursor: pointer; transition: background 150ms, color 150ms; } .ds-seg svg { opacity: 0.8; } .ds-seg:hover { background: var(--surface, #fff); color: var(--ink-2, #4b4d70); } .ds-seg.is-on { background: var(--worked-tint, #e2f5e9); color: var(--worked, #0f9f55); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--worked, #0f9f55) 45%, transparent); } .ds-seg.is-on svg { opacity: 1; animation: ds-stamp 420ms cubic-bezier(0.16, 1, 0.3, 1) both; } .ds-seg:focus-visible { outline: 2px solid var(--accent, #4338ca); outline-offset: 2px; } @keyframes ds-stamp { 0% { transform: scale(0.55); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } } @media (prefers-reduced-motion: reduce) { .ds-seg.is-on svg { animation: none; } }"
+    },
+    {
+      "name": "Roll-call Row",
+      "kind": "card",
+      "refersTo": "list-card",
+      "description": "Dense list-card row: payee avatar, name and role, month strip, ₹ so far.",
+      "html": "<ul class=\"ds-list\"><li class=\"ds-row\"><span class=\"ds-avatar\">SK</span><span class=\"ds-row-main\"><span class=\"ds-row-name\">Sunita Kumari</span><span class=\"ds-row-meta\">Cook</span><span class=\"ds-strip\"><i class=\"w\"></i><i class=\"w\"></i><i class=\"h\"></i><i class=\"w\"></i><i class=\"o\"></i><i class=\"w\"></i><i class=\"w\"></i><i class=\"u\"></i><i class=\"u\"></i><i class=\"u\"></i></span></span><span class=\"ds-row-amt\"><span class=\"ds-money\">₹8,400</span><span class=\"ds-row-meta\">so far</span></span></li></ul>",
+      "css": ".ds-list { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; list-style: none; margin: 0; padding: 0; max-width: 480px; border: 1px solid var(--rule, #e2e3ee); border-radius: 16px; overflow: hidden; background: var(--surface, #fff); color: var(--ink, #121230); } .ds-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; column-gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--rule, #e2e3ee); } .ds-row:last-child { border-bottom: 0; } .ds-avatar { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 9999px; background: #0b766c; color: #fff; font-weight: 600; font-size: 16px; } .ds-row-main { display: grid; min-width: 0; } .ds-row-name { font-size: 17px; font-weight: 600; line-height: 1.25; } .ds-row-meta { font-size: 13px; color: var(--ink-3, #66688a); } .ds-row-amt { text-align: right; display: grid; gap: 4px; } .ds-money { font-size: 19px; line-height: 1; font-weight: 760; font-stretch: 112%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; } .ds-strip { display: flex; gap: 2px; margin-top: 8px; max-width: 22rem; } .ds-strip i { flex: 1; height: 9px; border-radius: 2px; } .ds-strip .w { background: var(--worked, #0f9f55); } .ds-strip .h { box-shadow: inset 0 0 0 1.25px var(--half, #d18406); background: linear-gradient(to top, var(--half, #d18406) 50%, transparent 50%); } .ds-strip .o { box-shadow: inset 0 0 0 1.25px var(--off, #7a7d9c); } .ds-strip .u { background: color-mix(in oklab, var(--rule, #e2e3ee) 70%, transparent); }"
+    },
+    {
+      "name": "Settled Receipt",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Locked month: Paper receipt on the band with a perforated edge and the PAID seal.",
+      "html": "<div class=\"ds-band-hero\"><div class=\"ds-receipt\"><p class=\"ds-receipt-status\">Settled · November 2026</p><p class=\"ds-receipt-money\">₹8,400</p><p class=\"ds-receipt-to\">Paid to <b>Sunita Kumari</b></p><span class=\"ds-seal\"><svg width=\"88\" height=\"88\" viewBox=\"0 0 88 88\"><circle cx=\"44\" cy=\"44\" r=\"41\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"/><circle cx=\"44\" cy=\"44\" r=\"35\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-dasharray=\"2.5 2.5\"/><path d=\"m36 25.5 5.5 5.5 10.5-11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"44\" y=\"53\" text-anchor=\"middle\" fill=\"currentColor\" style=\"font-size:20px;font-weight:800;letter-spacing:2px\">PAID</text><text x=\"44\" y=\"67\" text-anchor=\"middle\" fill=\"currentColor\" style=\"font-size:9.5px;font-weight:600;letter-spacing:1px\">30 NOV</text></svg></span></div></div>",
+      "css": ".ds-band-hero { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; background: var(--band, #24206e); padding: 24px 16px 0; } .ds-receipt { position: relative; max-width: 24rem; background: var(--surface, #fff); color: var(--ink, #121230); border-radius: 16px 16px 0 0; padding: 16px 20px 36px; -webkit-mask: radial-gradient(circle 7px at 50% 100%, #0000 98%, #000) 50% 100% / 18.2px 100% repeat-x; mask: radial-gradient(circle 7px at 50% 100%, #0000 98%, #000) 50% 100% / 18.2px 100% repeat-x; } .ds-receipt p { margin: 0; } .ds-receipt-status { font-size: 15px; font-weight: 600; color: var(--worked-ink, #07693a); } .ds-receipt-money { margin-top: 12px !important; font-size: 46px; line-height: 1; font-weight: 760; font-stretch: 112%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; } .ds-receipt-to { margin-top: 10px !important; font-size: 15px; color: var(--ink-2, #4b4d70); } .ds-receipt-to b { color: var(--ink, #121230); } .ds-seal { position: absolute; right: 16px; top: 20px; color: var(--worked, #0f9f55); transform: rotate(-12deg); } .ds-seal svg { display: block; font-stretch: 112%; }"
+    },
+    {
+      "name": "How It Adds Up",
+      "kind": "card",
+      "refersTo": "money-row",
+      "description": "Receipt breakdown: dashed line items, hairline subtotal, 2px ink rule above the total.",
+      "html": "<dl class=\"ds-calc\"><div class=\"ds-li\"><dt>Worked <span>24 × ₹280</span></dt><dd>₹6,720</dd></div><div class=\"ds-li\"><dt>Half days <span>2 × ₹140</span></dt><dd>₹280</dd></div><div class=\"ds-sub\"><dt>Earned</dt><dd>₹7,000</dd></div><div class=\"ds-adv\"><dt>Advances</dt><dd>−₹1,000</dd></div><div class=\"ds-total\"><dt>Payable</dt><dd>₹6,000</dd></div></dl>",
+      "css": ".ds-calc { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; margin: 0; max-width: 368px; font-size: 15px; color: var(--ink, #121230); border-top: 2px solid var(--ink, #121230); padding-top: 4px; } .ds-calc > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .ds-calc dt { margin: 0; } .ds-calc dd { margin: 0; font-size: 16px; font-weight: 760; font-stretch: 112%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; } .ds-li { padding: 10px 0; border-bottom: 1px dashed var(--rule, #e2e3ee); } .ds-li dt span { margin-left: 8px; font-size: 13px; color: var(--ink-3, #66688a); font-variant-numeric: tabular-nums; } .ds-sub { padding-top: 10px; color: var(--ink-2, #4b4d70); } .ds-adv { padding-top: 6px; color: var(--absent-ink, #9e1530); } .ds-total { margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--ink, #121230); } .ds-total dt { font-size: 16px; font-weight: 600; } .ds-total dd { font-size: 24px; line-height: 1; }"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Band-coloured confirmation above the bottom nav, glow-coloured icon.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span class=\"ds-toast-icon\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m4.5 10.5 3.5 3.5 7.5-8\"/></svg></span><span>Month settled</span></div>",
+      "css": ".ds-toast { font-family: 'Anek Latin', var(--font-anek), ui-sans-serif, system-ui, sans-serif; display: flex; align-items: center; gap: 12px; max-width: 24rem; padding: 12px 16px; border-radius: 16px; background: var(--band, #24206e); color: var(--band-ink, #fff); font-size: 15px; font-weight: 500; box-shadow: 0 14px 36px rgb(10 9 30 / 0.35); animation: ds-pop 240ms cubic-bezier(0.16, 1, 0.3, 1) both; } .ds-toast-icon { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 9999px; background: rgb(255 255 255 / 0.1); color: var(--worked-glow, #4ee39a); } @keyframes ds-pop { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } } @media (prefers-reduced-motion: reduce) { .ds-toast { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Paid Receipt",
+    "overview": "**Creative North Star: \"The Paid Receipt\"**\n\nThe app reads like a UPI payment-success screen. A committed deep-indigo band carries the shell, today's date, and the money figure in white; below it sits a cool working ground where the daily roll call and the month's arithmetic live. The amount owed is always the loudest thing on screen, set in wide, heavy, tabular numerals, and a locked month turns into a settled receipt with a drawn PAID seal and a perforated lower edge.\n\nDensity is high and honest: rows are packed, whitespace is not inflated, and hierarchy comes from weight rather than size jumps. Structure is drawn with 1px hairline rules, dashed for receipt line items and a 2px ink rule for totals, instead of shadowed cards. Attendance is one shape code used everywhere (filled disc, half disc, struck ring, dashed ring), so status reads without colour.\n\nBoth themes are token-driven from the same names: light is cool off-white with indigo ink, dark is indigo-black with lilac accent. Nothing in a component hard-codes a theme.",
+    "keyCharacteristics": [
+      "Indigo band shell that pages continue directly into their own hero.",
+      "₹ figures in heavy, 112%-wide tabular numerals; the money is the hero.",
+      "One status code, readable by shape alone, in every place a status appears.",
+      "Hairline rules and tonal surfaces instead of shadowed cards.",
+      "A stamp motion for every status tap and for settling a month."
+    ],
+    "rules": [
+      {
+        "name": "The Band Rule",
+        "body": "The indigo band is the only saturated field. It holds the shell, the day or worker hero, and toasts; it is never used for cards or sections on the ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Glow-On-Band Rule",
+        "body": "On the band, status glyphs use the glow variants; on the ground, they use the solid variants. Never put a solid status colour on the band.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "Receipt Indigo is the only interactive colour on the ground. Status colours mean status, never \"click here\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Money Voice Rule",
+        "body": "Every ₹ figure uses the money style (heavy, wide, tabular). Counts and dates use plain tabular numerals. Never set a payable amount in body weight.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight-Not-Size Rule",
+        "body": "Rank by weight before size. Adjacent levels differ mainly in weight and colour (ink, ink-2, ink-3), not in big size jumps.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Inflation Rule",
+        "body": "Rows stay dense. Do not add vertical padding to make a list feel \"airy\"; the roll call should show every worker without scrolling on a phone.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Ground content is separated by 1px rules, dashed between receipt line items, with a 2px ink rule above a total. Cards on the ground have a hairline border and no shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put the ₹ payable figure first in any money context, in the money style (760 weight, 112% width, tabular).",
+      "**Do** use the four-shape status code (filled disc, half disc, struck ring, dashed ring) everywhere a status appears, with solid colours on the ground and glow colours on the band.",
+      "**Do** separate ground content with 1px Hairline rules: dashed between receipt line items, 2px ink above a total.",
+      "**Do** continue the indigo band from the shell straight into a page's hero; the hero holds the date or name and the money.",
+      "**Do** use Receipt Indigo as the only interactive colour on the ground, and the 2px accent outline for focus.",
+      "**Do** run new screens through the theme tokens only, so light and dark both work without per-component overrides.",
+      "**Do** gate every animation behind prefers-reduced-motion."
+    ],
+    "donts": [
+      "**Don't** put drop shadows on cards or sections on the ground; shadows are for floating layers only, and always tinted with the ink (rgb 10 9 30).",
+      "**Don't** signal status by colour alone or invent a second status vocabulary (pills, words in coloured boxes, coloured dots).",
+      "**Don't** use raw Tailwind palette colours (slate, indigo-600, and so on) or hex values in components; use the named tokens. The seven avatar swatches are the only fixed hexes.",
+      "**Don't** add small uppercase tracked labels or eyebrows above headings. Uppercase belongs only inside the PAID seal, where it is part of the stamp.",
+      "**Don't** use the band for cards, buttons, or sections on the ground, and don't use a status colour as a button colour except for the danger and settle tones.",
+      "**Don't** pad rows out for airiness; keep the roll call dense."
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import type { Deduction, PersonCountEntry, ShiftEntry } from "@/lib/storage/schema";
+import { countOn } from "./householdCount";
 
 export type SalaryBreakdown = {
   worked: number;
@@ -48,24 +49,12 @@ export const daysInMonthFromKey = (monthKey: string): number => {
   return new Date(y, m, 0).getDate();
 };
 
-function prevDayISO(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number) as [number, number, number];
-  const date = new Date(y, m - 1, d);
-  date.setDate(date.getDate() - 1);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function daysBetweenISO(from: string, to: string): number {
-  const [fy, fm, fd] = from.split("-").map(Number) as [number, number, number];
-  const [ty, tm, td] = to.split("-").map(Number) as [number, number, number];
-  const fromDate = new Date(fy, fm - 1, fd);
-  const toDate = new Date(ty, tm - 1, td);
-  return Math.round((toDate.getTime() - fromDate.getTime()) / 86400000);
-}
-
 /**
- * Build person-count segments for a month from a list of PersonCountEntry and ShiftEntry.
- * Each segment has the worked/half/absent/off counts for the days in that range.
+ * Split a month into runs of days with the same household count, with the
+ * worker's worked/half/absent/off days inside each run.
+ * Takes the whole count log: usual counts carry over from earlier months and
+ * temporary exceptions apply only inside their dates. Days before any count
+ * exists belong to no segment (they earn nothing in per-person mode).
  */
 export function buildPersonSegments(
   monthKey: string,
@@ -75,40 +64,30 @@ export function buildPersonSegments(
   if (personCountEntries.length === 0) return [];
 
   const totalDays = daysInMonthFromKey(monthKey);
-  const monthStartISO = `${monthKey}-01`;
-  const monthEndISO = `${monthKey}-${String(totalDays).padStart(2, "0")}`;
-
-  // Keep only entries for this month or entries whose fromDate is before the month start
-  // (carrying over from previous), sort ascending by date
-  const sorted = [...personCountEntries]
-    .filter((e) => e.monthKey === monthKey)
-    .sort((a, b) => a.fromDateISO.localeCompare(b.fromDateISO));
-
-  if (sorted.length === 0) return [];
+  const byDate = new Map<string, ShiftEntry["status"]>();
+  for (const e of shiftEntries) if (e.dateISO.startsWith(monthKey)) byDate.set(e.dateISO, e.status);
 
   const segments: PersonSegment[] = [];
+  let cur: PersonSegment | null = null;
 
-  for (let i = 0; i < sorted.length; i++) {
-    const entry = sorted[i]!;
-    const fromDateISO = entry.fromDateISO < monthStartISO ? monthStartISO : entry.fromDateISO;
-    const toDateISO =
-      i + 1 < sorted.length ? prevDayISO(sorted[i + 1]!.fromDateISO) : monthEndISO;
-
-    if (fromDateISO > monthEndISO || toDateISO < monthStartISO || toDateISO < fromDateISO)
+  for (let day = 1; day <= totalDays; day++) {
+    const iso = `${monthKey}-${String(day).padStart(2, "0")}`;
+    const count = countOn(personCountEntries, iso);
+    if (count === null || count <= 0) {
+      cur = null;
       continue;
-
-    let worked = 0, half = 0, absent = 0, off = 0;
-    for (const e of shiftEntries) {
-      if (e.dateISO >= fromDateISO && e.dateISO <= toDateISO) {
-        if (e.status === "WORKED") worked++;
-        else if (e.status === "HALF") half++;
-        else if (e.status === "ABSENT") absent++;
-        else if (e.status === "OFF") off++;
-      }
     }
-
-    const daysInSegment = daysBetweenISO(fromDateISO, toDateISO) + 1;
-    segments.push({ fromDateISO, toDateISO, count: entry.count, worked, half, absent, off, daysInSegment });
+    if (!cur || cur.count !== count) {
+      cur = { fromDateISO: iso, toDateISO: iso, count, worked: 0, half: 0, absent: 0, off: 0, daysInSegment: 0 };
+      segments.push(cur);
+    }
+    cur.toDateISO = iso;
+    cur.daysInSegment++;
+    const st = byDate.get(iso);
+    if (st === "WORKED") cur.worked++;
+    else if (st === "HALF") cur.half++;
+    else if (st === "ABSENT") cur.absent++;
+    else if (st === "OFF") cur.off++;
   }
 
   return segments;

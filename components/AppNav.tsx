@@ -2,34 +2,69 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ThemeToggle } from "./ThemeToggle";
+import { IconChart, IconHome, IconUsers } from "./icons";
 
+const ITEMS = [
+  { href: "/workers", label: "Workers", Icon: IconUsers },
+  { href: "/dashboard", label: "Dashboard", Icon: IconChart },
+  { href: "/household", label: "Household", Icon: IconHome },
+] as const;
+
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+/** Inline nav that sits on the indigo band (tablet and up). */
 export function AppNav() {
   const pathname = usePathname();
-
   return (
-    <div className="flex items-center gap-2">
-      <nav className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/8 dark:bg-white/3">
-        <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} />
-        <NavItem href="/workers" label="Workers" active={pathname.startsWith("/workers")} />
-        <NavItem href="/household" label="Household" active={pathname.startsWith("/household")} />
-      </nav>
-      <ThemeToggle />
-    </div>
+    <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
+      {ITEMS.map(({ href, label }) => {
+        const active = isActive(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`rounded-lg px-3 py-1.5 text-[15px] font-medium transition ${
+              active ? "bg-white/14 text-band-ink" : "text-band-ink-2 hover:bg-white/8 hover:text-band-ink"
+            }`}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
-function NavItem({ href, label, active }: { href: string; label: string; active: boolean }) {
+/** Thumb-reach tab bar for phones. */
+export function BottomNav() {
+  const pathname = usePathname();
   return (
-    <Link
-      href={href}
-      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-        active
-          ? "bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white"
-          : "text-slate-500 hover:text-slate-700 hover:bg-white/60 dark:text-white/45 dark:hover:text-white/70 dark:hover:bg-white/5"
-      }`}
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
     >
-      {label}
-    </Link>
+      <ul className="grid grid-cols-3">
+        {ITEMS.map(({ href, label, Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-medium transition ${
+                  active ? "text-accent" : "text-ink-3 hover:text-ink-2"
+                }`}
+              >
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-accent/12" : ""}`}>
+                  <Icon size={21} strokeWidth={active ? 1.9 : 1.6} />
+                </span>
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

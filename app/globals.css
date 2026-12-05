@@ -3,6 +3,260 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =========================
+   PAID RECEIPT — design tokens
+   ========================= */
+:root {
+  color-scheme: light;
+
+  --ground: #f3f4f9;
+  --surface: #ffffff;
+  --surface-2: #f7f7fc;
+  --rule: #e2e3ee;
+  --rule-strong: #c9cbdf;
+  --ink: #121230;
+  --ink-2: #4b4d70;
+  --ink-3: #66688a;
+  --knock: #ffffff;
+
+  --band: #24206e;
+  --band-2: #2f2a88;
+  --band-rule: rgb(255 255 255 / 0.14);
+  --band-ink: #ffffff;
+  --band-ink-2: #cfcdf5;
+  --band-ink-3: #a3a0de;
+
+  --accent: #4338ca;
+  --accent-hover: #3730a3;
+  --accent-ink: #ffffff;
+
+  --worked: #0f9f55;
+  --worked-tint: #e2f5e9;
+  --worked-ink: #07693a;
+  --half: #d18406;
+  --half-tint: #fcefd6;
+  --half-ink: #7f4f00;
+  --absent: #d92d4c;
+  --absent-tint: #fce6ea;
+  --absent-ink: #9e1530;
+  --off: #7a7d9c;
+  --off-tint: #ebecf4;
+  --off-ink: #4b4d70;
+
+  /* status colours as they read on the indigo band */
+  --worked-glow: #4ee39a;
+  --half-glow: #ffc35a;
+  --absent-glow: #ff8098;
+  --off-glow: #b9b8e8;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ground: #0b0a1a;
+  --surface: #131228;
+  --surface-2: #1a1935;
+  --rule: #262547;
+  --rule-strong: #37365e;
+  --ink: #ededf8;
+  --ink-2: #b6b7d5;
+  --ink-3: #8e8fb2;
+  --knock: #0b0a1a;
+
+  --band: #1b1858;
+  --band-2: #26227a;
+  --band-rule: rgb(255 255 255 / 0.1);
+
+  --accent: #a39dff;
+  --accent-hover: #bbb6ff;
+  --accent-ink: #0b0a1a;
+
+  --worked: #3dd68c;
+  --worked-tint: rgb(61 214 140 / 0.13);
+  --worked-ink: #74e8ad;
+  --half: #f5b23a;
+  --half-tint: rgb(245 178 58 / 0.13);
+  --half-ink: #fccb6e;
+  --absent: #ff5e7a;
+  --absent-tint: rgb(255 94 122 / 0.13);
+  --absent-ink: #ff92a5;
+  --off: #9395b8;
+  --off-tint: rgb(147 149 184 / 0.13);
+  --off-ink: #b6b7d5;
+}
+
+@theme inline {
+  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-knock: var(--knock);
+
+  --color-band: var(--band);
+  --color-band-2: var(--band-2);
+  --color-band-rule: var(--band-rule);
+  --color-band-ink: var(--band-ink);
+  --color-band-ink-2: var(--band-ink-2);
+  --color-band-ink-3: var(--band-ink-3);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+
+  --color-worked: var(--worked);
+  --color-worked-tint: var(--worked-tint);
+  --color-worked-ink: var(--worked-ink);
+  --color-worked-glow: var(--worked-glow);
+  --color-half: var(--half);
+  --color-half-tint: var(--half-tint);
+  --color-half-ink: var(--half-ink);
+  --color-half-glow: var(--half-glow);
+  --color-absent: var(--absent);
+  --color-absent-tint: var(--absent-tint);
+  --color-absent-ink: var(--absent-ink);
+  --color-absent-glow: var(--absent-glow);
+  --color-off: var(--off);
+  --color-off-tint: var(--off-tint);
+  --color-off-ink: var(--off-ink);
+  --color-off-glow: var(--off-glow);
+}
+
+@layer base {
+  body {
+    background-color: var(--ground);
+    color: var(--ink);
+    caret-color: var(--accent);
+    scrollbar-color: var(--rule-strong) transparent;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 26%, transparent);
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  input[type="date"] {
+    color-scheme: inherit;
+  }
+}
+
+/* Money and counts: wide, heavy, tabular — the receipt voice */
+.money {
+  font-variant-numeric: tabular-nums;
+  font-stretch: 112%;
+  font-weight: 760;
+  letter-spacing: -0.015em;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Signature move: the stamp ── */
+@keyframes stamp-in {
+  0% { transform: scale(0.55); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes stamp-ring {
+  0% { opacity: 0.55; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 14; }
+  to { stroke-dashoffset: 0; }
+}
+.glyph-stamp {
+  position: relative;
+  animation: stamp-in 420ms var(--ease-out) both;
+}
+.glyph-stamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  animation: stamp-ring 560ms var(--ease-out) both;
+  pointer-events: none;
+}
+.glyph-stamp .glyph-check {
+  stroke-dasharray: 14;
+  animation: check-draw 380ms 90ms var(--ease-out) both;
+}
+
+/* Settled receipt: perforated lower edge */
+.receipt-edge {
+  --scallop: 7px;
+  -webkit-mask:
+    radial-gradient(circle var(--scallop) at 50% 100%, #0000 98%, #000) 50% 100% / calc(var(--scallop) * 2.6) 100% repeat-x;
+  mask:
+    radial-gradient(circle var(--scallop) at 50% 100%, #0000 98%, #000) 50% 100% / calc(var(--scallop) * 2.6) 100% repeat-x;
+}
+
+/* ── Sheets (native <dialog>) ── */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-pop {
+  from { transform: translateY(12px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(88dvh, 100%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+}
+dialog.sheet[open] > .sheet-panel {
+  animation: sheet-up 360ms var(--ease-out) both;
+}
+dialog.sheet::backdrop {
+  background: rgb(10 9 30 / 0.55);
+  animation: fade-in 240ms ease-out both;
+}
+@media (min-width: 640px) {
+  dialog.sheet {
+    margin: auto;
+    max-width: 30rem;
+  }
+  dialog.sheet[open] > .sheet-panel {
+    animation-name: sheet-pop;
+    animation-duration: 260ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glyph-stamp,
+  .glyph-stamp::after,
+  .glyph-stamp .glyph-check,
+  dialog.sheet[open] > .sheet-panel,
+  dialog.sheet::backdrop {
+    animation: none !important;
+  }
+  .glyph-stamp::after { display: none; }
+}
+
+/* =========================
    PRINT STYLES (EXPORT)
    ========================= */
 @media print {

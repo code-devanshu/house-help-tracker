@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IconAlert, IconCheck, IconInfo } from "./icons";
 
 type ToastType = "error" | "success" | "info";
 
@@ -25,22 +26,16 @@ export function showToast(message: string, type: ToastType = "info", durationMs 
   setTimeout(() => _notify(_items.filter((t) => t.id !== id)), durationMs);
 }
 
-const icons: Record<ToastType, string> = {
-  error: "✕",
-  success: "✓",
-  info: "ℹ",
-};
-
-const styles: Record<ToastType, string> = {
-  error: "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-100",
-  success: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-100",
-  info: "border-slate-200 bg-white text-slate-800 dark:border-white/15 dark:bg-white/7 dark:text-white/90",
+const icons: Record<ToastType, React.ReactNode> = {
+  error: <IconAlert size={16} />,
+  success: <IconCheck size={16} />,
+  info: <IconInfo size={16} />,
 };
 
 const iconStyles: Record<ToastType, string> = {
-  error: "bg-rose-100 text-rose-500 dark:bg-rose-500/20 dark:text-rose-300",
-  success: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300",
-  info: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60",
+  error: "text-absent-glow",
+  success: "text-worked-glow",
+  info: "text-band-ink-2",
 };
 
 export function ToastContainer() {
@@ -52,16 +47,15 @@ export function ToastContainer() {
     return () => { _listeners.delete(handler); };
   }, []);
 
-  if (list.length === 0) return null;
-
   return (
-    <div className="fixed bottom-5 right-5 z-9999 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+    <div role="status" aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-9999 flex flex-col items-center gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end">
       {list.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-[0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-200 ${styles[t.type]}`}
+          className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-band px-4 py-3 text-[15px] font-medium text-band-ink shadow-[0_14px_36px_rgb(10_9_30/0.35)] animate-[sheet-pop_240ms_var(--ease-out)_both]"
         >
-          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${iconStyles[t.type]}`}>
+          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 ${iconStyles[t.type]}`}>
             {icons[t.type]}
           </span>
           <span className="leading-snug">{t.message}</span>

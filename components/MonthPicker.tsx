@@ -1,54 +1,73 @@
 "use client";
 
 import { monthLabel, addMonths } from "@/lib/utils/date";
+import { IconChevronLeft, IconChevronRight } from "./icons";
 
 type MonthPickerProps = {
   month: Date;
   onChange: (next: Date) => void;
   min?: Date;
   max?: Date;
+  /** `band` for use on the indigo shell, `ground` elsewhere. */
+  tone?: "ground" | "band";
 };
 
-export function MonthPicker({ month, onChange, min, max }: MonthPickerProps) {
+export function MonthPicker({ month, onChange, min, max, tone = "ground" }: MonthPickerProps) {
   const prev = addMonths(month, -1);
   const next = addMonths(month, 1);
 
   const canGoPrev = !min || prev >= min;
   const canGoNext = !max || next <= max;
+  const onBand = tone === "band";
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-1.5 py-1 shadow-sm dark:border-white/8 dark:bg-white/4">
-      <NavBtn label="Previous month" disabled={!canGoPrev} onClick={() => canGoPrev && onChange(prev)}>
-        <svg className="h-3.5 w-3.5" viewBox="0 0 14 14" fill="none">
-          <path d="M9 2L4 7l5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+    <div
+      className={`inline-flex items-center gap-0.5 rounded-full p-1 ${
+        onBand ? "bg-white/10" : "border border-rule bg-surface"
+      }`}
+    >
+      <NavBtn onBand={onBand} label="Previous month" disabled={!canGoPrev} onClick={() => canGoPrev && onChange(prev)}>
+        <IconChevronLeft size={18} />
       </NavBtn>
 
-      <span className="min-w-27.5 px-2 text-center text-sm font-semibold text-slate-700 dark:text-white/85">
+      <span
+        aria-live="polite"
+        className={`min-w-34 px-1 text-center text-[15px] font-semibold ${onBand ? "text-band-ink" : "text-ink"}`}
+      >
         {monthLabel(month)}
       </span>
 
-      <NavBtn label="Next month" disabled={!canGoNext} onClick={() => canGoNext && onChange(next)}>
-        <svg className="h-3.5 w-3.5" viewBox="0 0 14 14" fill="none">
-          <path d="M5 2l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+      <NavBtn onBand={onBand} label="Next month" disabled={!canGoNext} onClick={() => canGoNext && onChange(next)}>
+        <IconChevronRight size={18} />
       </NavBtn>
     </div>
   );
 }
 
-function NavBtn({ children, onClick, label, disabled }: { children: React.ReactNode; onClick: () => void; label: string; disabled?: boolean }) {
+function NavBtn({
+  children,
+  onClick,
+  label,
+  disabled,
+  onBand,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  label: string;
+  disabled?: boolean;
+  onBand: boolean;
+}) {
+  const live = onBand
+    ? "text-band-ink-2 hover:bg-white/12 hover:text-band-ink"
+    : "text-ink-2 hover:bg-surface-2 hover:text-ink";
+  const dead = onBand ? "text-white/25" : "text-ink-3/40";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       disabled={disabled}
-      className={`flex h-7 w-7 items-center justify-center rounded-lg transition focus:outline-none focus:ring-2 focus:ring-indigo-400/30 ${
-        disabled
-          ? "cursor-not-allowed text-slate-300 dark:text-white/15"
-          : "text-slate-500 hover:bg-slate-200 hover:text-slate-800 dark:text-white/50 dark:hover:bg-white/7 dark:hover:text-white/90"
-      }`}
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition ${disabled ? `cursor-not-allowed ${dead}` : live}`}
     >
       {children}
     </button>

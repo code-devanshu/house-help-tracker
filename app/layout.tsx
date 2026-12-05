@@ -1,10 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Anek_Latin } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
+
+const anek = Anek_Latin({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-anek",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "House Help Tracker",
   description: "Attendance + salary tracker",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#24206e" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1858" },
+  ],
 };
 
 export default function RootLayout({
@@ -13,27 +28,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={anek.variable}>
       <head>
         {/* Anti-flash: apply stored theme before first paint */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.toggle('dark',t==='dark')})()` }} />
       </head>
-      <body className="relative min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
-        <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-          <div className="absolute inset-0 bg-linear-to-br from-indigo-50 via-white to-slate-50 dark:from-indigo-950/40 dark:via-slate-950 dark:to-black" />
-
-          <div
-            className="absolute inset-0 opacity-[0.03] dark:opacity-[0.08]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(99,102,241,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,0.4) 1px, transparent 1px)",
-              backgroundSize: "48px 48px",
-            }}
-          />
-
-          <div className="absolute -top-40 left-1/2 h-150 w-150 -translate-x-1/2 rounded-full bg-indigo-500/5 blur-3xl dark:bg-indigo-600/10" />
-        </div>
-
+      <body className="relative min-h-screen overflow-x-hidden bg-ground font-sans text-ink antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

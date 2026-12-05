@@ -1,485 +1,834 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
+import { CountStepper } from "@/components/CountStepper";
+import { dayLabel, HouseholdSheet } from "@/components/HouseholdSheet";
+import { Field, inputCls, PrimaryButton, QuietButton, Sheet } from "@/components/Sheet";
+import { STATUSES, StatusGlyph, statusLabel, statusSelected, statusShort, statusText } from "@/components/StatusGlyph";
 import { showToast } from "@/components/Toast";
+import { WorkerAvatar } from "@/components/WorkerAvatar";
+import { IconArchive, IconChevronDown, IconChevronRight, IconHome, IconLink, IconLock, IconPlus, IconRestore, IconTrash } from "@/components/icons";
+import { countOn, exceptionOn, exceptionRunEnd, nextExceptionAfter, usualOn } from "@/lib/salary/householdCount";
 import {
-  archiveWorker,
+  computeWorkerMonth,
+  employedInMonth,
+  hasLeft,
+  householdMonthNet,
+  money,
+  monthKeyOf,
+  payFollowsLabel,
+  perPersonWorkers,
+  unmarkedPastDays,
+  type WorkerMonth,
+} from "@/lib/salary/workerMonth";
+import {
+  addEntries,
   deleteWorker,
   loadAppData,
-  restoreWorker,
+  rehireWorker,
   saveAppData,
+  upsertEntry,
+  upsertSalaryConfig,
   upsertWorker,
 } from "@/lib/storage/localStore";
-import type { AppData, Draft, Worker } from "@/lib/storage/schema";
+import type { AppData, ShiftEntry, ShiftStatus, Worker } from "@/lib/storage/schema";
+import { toISODate } from "@/lib/utils/date";
 import { makeId, timeAgo } from "@/lib/utils/id";
 import { getAppData, syncAppData } from "./action";
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+const EMPTY: AppData = { version: 4, workers: [], entries: [], monthLocks: [], salaryConfigs: [], deductions: [], personCountLog: [] };
+
+type AddDraft = { name: string; role: string; startDate: string; salary: string };
+const dayMonth = (iso: string) =>
+  new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+const freshDraft = (): AddDraft => ({ name: "", role: "", startDate: toISODate(new Date()), salary: "" });
 
 export default function WorkersPage() {
   const [isPending, startTransition] = useTransition();
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [showArchived, setShowArchived] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [appData, setAppData] = useState<AppData>(EMPTY);
+  const [stamp, setStamp] = useState<{ id: string; n: number } | null>(null);
+
   const [addOpen, setAddOpen] = useState(false);
+  const [draft, setDraft] = useState<AddDraft>(freshDraft);
+  const [showArchived, setShowArchived] = useState<boolean | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Worker | null>(null);
+  const [deleteTyped, setDeleteTyped] = useState("");
+  const [household, setHousehold] = useState<{ count?: number } | null>(null);
 
-  const [appData, setAppData] = useState<AppData>(() => {
-    if (typeof window !== "undefined") return loadAppData();
-    return { version: 4, workers: [], entries: [], monthLocks: [], salaryConfigs: [], deductions: [], personCountLog: [] };
-  });
+  // "today" is fixed for the life of the page, and only computed on the client
+  const today = useMemo(() => new Date(), []);
+  const todayISO = toISODate(today);
+  const monthKey = monthKeyOf(today);
+  const monthName = today.toLocaleDateString("en-IN", { month: "long" });
 
-  const workers = appData.workers;
-  const [draft, setDraft] = useState<Draft>({ name: "", defaultShiftLabel: "", startDate: new Date().toISOString().slice(0, 10) });
-  const [deleteModal, setDeleteModal] = useState<{
-    open: boolean; workerId: string | null; workerName: string; typed: string;
-  }>({ open: false, workerId: null, workerName: "", typed: "" });
-  const [linkModal, setLinkModal] = useState<{ open: boolean; workerId: string | null }>({ open: false, workerId: null });
+  const autoFilled = useRef(false);
 
-  const activeWorkers = useMemo(() => workers.filter((w) => !w.archivedAt), [workers]);
-  const archivedWorkers = useMemo(() => workers.filter((w) => !!w.archivedAt), [workers]);
-  const canAdd = useMemo(() => draft.name.trim().length >= 2, [draft.name]);
-
-  // Group active workers by personId. Workers without personId are solo groups.
-  const workerGroups = useMemo(() => {
-    const seen = new Set<string>();
-    const groups: { personId: string | null; workers: Worker[] }[] = [];
-    for (const w of activeWorkers) {
-      if (!w.personId) { groups.push({ personId: null, workers: [w] }); continue; }
-      if (seen.has(w.personId)) continue;
-      seen.add(w.personId);
-      groups.push({ personId: w.personId, workers: activeWorkers.filter((a) => a.personId === w.personId) });
-    }
-    return groups;
-  }, [activeWorkers]);
-
-  // Workers that can be picked in the link modal (not in the same group)
-  const linkableWorkers = useMemo(() => {
-    if (!linkModal.workerId) return [];
-    const current = workers.find((w) => w.id === linkModal.workerId);
-    return activeWorkers.filter(
-      (w) => w.id !== linkModal.workerId && !(current?.personId && w.personId === current.personId),
-    );
-  }, [linkModal.workerId, activeWorkers, workers]);
+  const persistAndSync = (next: AppData) => {
+    setAppData(next);
+    startTransition(async () => {
+      const result = await syncAppData(next).catch(() => ({ ok: false as const, error: "offline" }));
+      if (!result.ok) showToast("Couldn't sync. Your changes are saved on this phone.", "error");
+    });
+  };
 
   useEffect(() => {
+    setAppData(loadAppData());
     startTransition(async () => {
       try {
         const remote = await getAppData();
         if (remote?.data) {
           saveAppData(remote.data, { silent: true });
-          setAppData(remote.data);
+          setAppData(loadAppData());
         } else {
           const local = loadAppData();
           setAppData(local);
           await syncAppData(local);
         }
       } catch {
-        showToast("Could not load cloud data. Showing local data.", "error");
+        showToast("Couldn't reach the cloud. Showing data saved on this device.", "error");
       } finally {
-        setInitialLoading(false);
+        setReady(true);
       }
     });
   }, []);
 
-  const persistAndSync = (nextData: ReturnType<typeof loadAppData>) => {
-    setAppData(nextData);
-    startTransition(async () => {
-      const result = await syncAppData(nextData);
-      if (!result.ok) showToast("Sync failed. Changes saved locally.", "error");
-    });
+  // Unmarked past days count as Worked — fill them once the real data is in.
+  useEffect(() => {
+    if (!ready || autoFilled.current) return;
+    autoFilled.current = true;
+    const data = loadAppData();
+    const now = Date.now();
+    const fresh: ShiftEntry[] = [];
+    for (const w of data.workers) {
+      for (const iso of unmarkedPastDays(data, w, today)) {
+        fresh.push({ id: makeId("entry"), workerId: w.id, dateISO: iso, status: "WORKED", createdAt: now, updatedAt: now });
+      }
+    }
+    if (fresh.length === 0) return;
+    persistAndSync(addEntries(fresh));
+    showToast(`${fresh.length} unmarked earlier day${fresh.length === 1 ? "" : "s"} counted as Worked.`, "info");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  const workers = appData.workers;
+  const active = useMemo(() => workers.filter((w) => !w.archivedAt && !hasLeft(w, todayISO)), [workers, todayISO]);
+  const onBooks = useMemo(() => workers.filter((w) => !w.archivedAt), [workers]);
+
+  // Former: people whose last day has passed, plus anyone archived the old way.
+  const former = useMemo(() => {
+    const rows = workers
+      .filter((w) => !!w.archivedAt || hasLeft(w, todayISO))
+      .map((w) => {
+        if (w.archivedAt || !w.endDate) return { worker: w, finalMonth: null, due: 0, settled: false };
+        const finalMonth = w.endDate.slice(0, 7);
+        const fm = computeWorkerMonth(appData, w.id, finalMonth);
+        const due = !fm.locked && fm.source !== "none" ? fm.salary.netPayable : 0;
+        return { worker: w, finalMonth, due, settled: fm.locked };
+      });
+    // final pay still owed goes first, then the most recent leavers
+    return rows.sort(
+      (a, b) => Number(b.due > 0) - Number(a.due > 0) || (b.worker.endDate ?? "").localeCompare(a.worker.endDate ?? ""),
+    );
+  }, [workers, appData, todayISO]);
+  const duesCount = former.filter((f) => f.due > 0).length;
+  // open by default while a final pay is owed; after that the user's toggle wins
+  const formerOpen = showArchived ?? duesCount > 0;
+
+  const months = useMemo(() => {
+    const m = new Map<string, WorkerMonth>();
+    for (const w of active) m.set(w.id, computeWorkerMonth(appData, w.id, monthKey));
+    return m;
+  }, [active, appData, monthKey]);
+
+  const todayEntry = useMemo(() => {
+    const m = new Map<string, ShiftEntry>();
+    for (const e of appData.entries) if (e.dateISO === todayISO) m.set(e.workerId, e);
+    return m;
+  }, [appData.entries, todayISO]);
+
+  const canMark = (w: Worker) => !(w.startDate && w.startDate > todayISO) && !months.get(w.id)?.locked;
+  const eligible = active.filter(canMark);
+  const markedCount = eligible.filter((w) => todayEntry.has(w.id)).length;
+  const allMarked = eligible.length > 0 && markedCount === eligible.length;
+  const monthTotal = useMemo(() => householdMonthNet(appData, onBooks, monthKey), [appData, onBooks, monthKey]);
+  // The month total also carries pay earned this month by people who have since left, which the rows below don't show.
+  const leftThisMonth = useMemo(() => {
+    const leavers = onBooks.filter((w) => hasLeft(w, todayISO) && employedInMonth(w, monthKey));
+    if (leavers.length === 0) return null;
+    const amount = monthTotal - householdMonthNet(appData, active, monthKey);
+    return amount > 0 ? { amount, leavers } : null;
+  }, [onBooks, active, appData, monthKey, monthTotal, todayISO]);
+
+  const groups = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { personId: string | null; workers: Worker[] }[] = [];
+    for (const w of active) {
+      if (!w.personId) { out.push({ personId: null, workers: [w] }); continue; }
+      if (seen.has(w.personId)) continue;
+      seen.add(w.personId);
+      out.push({ personId: w.personId, workers: active.filter((a) => a.personId === w.personId) });
+    }
+    return out;
+  }, [active]);
+
+  // People at home — only shown when someone's pay depends on it
+  const perPerson = useMemo(() => perPersonWorkers(appData, monthKey, todayISO), [appData, monthKey, todayISO]);
+  const countLog = appData.personCountLog ?? [];
+  const homeNow = countOn(countLog, todayISO);
+  const homeUsual = usualOn(countLog, todayISO);
+  const homeEx = exceptionOn(countLog, todayISO);
+  const homeExEnd = homeEx ? exceptionRunEnd(countLog, todayISO) : null;
+  const homeNext = nextExceptionAfter(countLog, todayISO);
+
+  // ── Actions ──
+  const markToday = (w: Worker, status: ShiftStatus) => {
+    const existing = todayEntry.get(w.id);
+    if (existing?.status === status) return;
+    const now = Date.now();
+    const next = upsertEntry(
+      existing
+        ? { ...existing, status, updatedAt: now }
+        : { id: makeId("entry"), workerId: w.id, dateISO: todayISO, status, createdAt: now, updatedAt: now },
+    );
+    setStamp({ id: w.id, n: now });
+    persistAndSync(next);
   };
 
+  const canAdd = draft.name.trim().length >= 2;
   const handleAdd = () => {
     if (!canAdd) return;
     const now = Date.now();
-    const next = upsertWorker({
-      id: makeId("worker"), name: draft.name.trim(),
-      defaultShiftLabel: draft.defaultShiftLabel.trim() || undefined,
+    const id = makeId("worker");
+    let next = upsertWorker({
+      id,
+      name: draft.name.trim(),
+      defaultShiftLabel: draft.role.trim() || undefined,
       startDate: draft.startDate || undefined,
-      createdAt: now, updatedAt: now,
+      createdAt: now,
+      updatedAt: now,
     });
+    const salary = Math.round(Number(draft.salary));
+    if (Number.isFinite(salary) && salary > 0) {
+      next = upsertSalaryConfig({
+        id: makeId("salary"),
+        workerId: id,
+        monthKey: draft.startDate ? draft.startDate.slice(0, 7) : monthKey,
+        monthlySalary: salary,
+        paidOffAllowance: 0,
+        updatedAt: now,
+      });
+    }
     persistAndSync(next);
-    setDraft({ name: "", defaultShiftLabel: "", startDate: new Date().toISOString().slice(0, 10) });
+    showToast(`${draft.name.trim()} added.`, "success");
+    setDraft(freshDraft());
     setAddOpen(false);
   };
 
-  const handleArchive = (w: Worker) => { persistAndSync(archiveWorker(w.id)); showToast(`${w.name} archived.`, "info"); };
-  const handleRestore = (w: Worker) => { persistAndSync(restoreWorker(w.id)); showToast(`${w.name} restored.`, "success"); };
-
-  const handleLink = (workerAId: string, workerBId: string) => {
-    const a = workers.find((w) => w.id === workerAId)!;
-    const b = workers.find((w) => w.id === workerBId)!;
-    const personId = a.personId ?? b.personId ?? makeId("person");
-    const now = Date.now();
-    upsertWorker({ ...a, personId, updatedAt: now });
-    persistAndSync(upsertWorker({ ...b, personId, updatedAt: now }));
-    setLinkModal({ open: false, workerId: null });
-    showToast("Linked as same person.", "success");
+  const handleRestore = (w: Worker) => {
+    persistAndSync(rehireWorker(w.id));
+    showToast(`${w.name} is back on the list.`, "success");
   };
 
-  const handleUnlink = (w: Worker) => {
-    persistAndSync(upsertWorker({ ...w, personId: undefined, updatedAt: Date.now() }));
-    showToast(`${w.name} unlinked.`, "info");
-  };
-  const openDeleteModal = (worker: Worker) => setDeleteModal({ open: true, workerId: worker.id, workerName: worker.name, typed: "" });
-  const closeDeleteModal = () => setDeleteModal({ open: false, workerId: null, workerName: "", typed: "" });
-  const confirmDeleteModal = () => {
-    if (!deleteModal.workerId) return;
-    if (deleteModal.typed.trim().toLowerCase() !== deleteModal.workerName.trim().toLowerCase()) return;
-    persistAndSync(deleteWorker(deleteModal.workerId));
-    closeDeleteModal();
+  const confirmDelete = () => {
+    if (!deleteTarget || deleteTyped.trim().toLowerCase() !== deleteTarget.name.trim().toLowerCase()) return;
+    persistAndSync(deleteWorker(deleteTarget.id));
+    showToast(`${deleteTarget.name} deleted.`, "info");
+    setDeleteTarget(null);
+    setDeleteTyped("");
   };
 
   return (
-    <main className="px-4 pt-8 pb-16 text-slate-100">
-
-      {/* ── Page header ── */}
-      <div className="mb-6">
-        {/* Row 1: Title + Add button */}
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Workers</h1>
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-white/45">
-              {initialLoading ? "Loading…" : `${activeWorkers.length} active${archivedWorkers.length ? ` · ${archivedWorkers.length} archived` : ""}`}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* Sync indicator — desktop only */}
-            <div className={`hidden items-center gap-1.5 text-xs sm:flex ${isPending ? "text-amber-400" : "text-slate-400 dark:text-white/30"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${isPending ? "bg-amber-400 animate-pulse" : "bg-green-500"}`} />
-              {isPending ? "Syncing…" : "Synced"}
+    <main>
+      {/* ── Band: today + money so far ── */}
+      <section className="bg-band text-band-ink">
+        <div className="mx-auto max-w-5xl px-4 pb-5 pt-2 sm:pb-9 sm:pt-6">
+          <div className="sm:flex sm:items-end sm:justify-between sm:gap-8">
+            <div className="min-h-[68px] sm:min-w-0">
+              {ready ? (
+                <>
+                  <h1 className="text-[30px] font-semibold leading-[1.05] tracking-tight sm:text-[38px]">
+                    {today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+                  </h1>
+                  <div className="mt-2 flex items-center justify-between gap-4 sm:justify-start sm:gap-5">
+                  <p className="flex items-center gap-2 text-[16px] text-band-ink-2">
+                    {active.length === 0 ? (
+                      "Add the people who work in your home."
+                    ) : allMarked ? (
+                      <>
+                        <StatusGlyph status="WORKED" size={18} className="text-worked-glow" />
+                        Everyone is marked for today
+                      </>
+                    ) : eligible.length === 0 ? (
+                      "Nobody to mark today"
+                    ) : (
+                      <span>
+                        <span className="num font-semibold text-band-ink">{markedCount}</span> of{" "}
+                        <span className="num">{eligible.length}</span> marked today
+                      </span>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAddOpen(true)}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/10 pl-2.5 pr-3.5 text-[14px] font-semibold text-band-ink transition hover:bg-white/16"
+                  >
+                    <IconPlus size={16} /> Add worker
+                  </button>
+                  </div>
+                </>
+              ) : (
+                <div aria-hidden className="space-y-3">
+                  <div className="h-8 w-64 animate-pulse rounded-lg bg-white/10" />
+                  <div className="h-4 w-40 animate-pulse rounded bg-white/10" />
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="inline-flex h-9 items-center gap-2 rounded-xl bg-indigo-500 px-4 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(99,102,241,0.4)] transition hover:bg-indigo-400 active:scale-[0.98]"
-            >
-              <span className="text-base leading-none">+</span>
-              <span className="hidden sm:inline">Add worker</span>
-              <span className="sm:hidden">Add</span>
-            </button>
+
+            <div className="mt-4 flex items-baseline justify-between border-t border-band-rule pt-3 sm:mt-0 sm:flex-col-reverse sm:items-end sm:border-0 sm:pt-0">
+              <span className="text-[15px] text-band-ink-2 sm:mt-1.5 sm:text-right">
+                {ready ? `${monthName} so far` : "This month"}
+                {ready && leftThisMonth && (
+                  <span className="block text-[13px]">
+                    incl. <span className="money">₹{money(leftThisMonth.amount)}</span>{" "}
+                    {leftThisMonth.leavers.length === 1
+                      ? `for ${leftThisMonth.leavers[0].name.split(" ")[0]}, who left ${dayMonth(leftThisMonth.leavers[0].endDate!)}`
+                      : `for ${leftThisMonth.leavers.length} people who left this month`}
+                  </span>
+                )}
+              </span>
+              <span className="money text-[32px] leading-none sm:text-[44px]">{ready ? `₹${money(monthTotal)}` : "₹—"}</span>
+            </div>
           </div>
         </div>
+      </section>
 
-      </div>
-
-      {/* ── Workers list ── */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:border-white/7 dark:bg-white/2.5 dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)]">
-        {initialLoading ? (
-          <div className="divide-y divide-slate-100 dark:divide-white/6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-4">
-                <div className="h-10 w-10 rounded-xl bg-slate-100 animate-pulse dark:bg-white/6" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3.5 w-32 rounded-md bg-slate-100 animate-pulse dark:bg-white/6" />
-                  <div className="h-2.5 w-20 rounded-md bg-slate-100 animate-pulse dark:bg-white/4" />
-                </div>
-                <div className="h-4 w-16 rounded-md bg-slate-100 animate-pulse dark:bg-white/6" />
-              </div>
-            ))}
-          </div>
-        ) : activeWorkers.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-white/5">👥</div>
-            <div>
-              <div className="text-sm font-medium text-slate-500 dark:text-white/60">No workers yet</div>
-              <div className="mt-1 text-xs text-slate-400 dark:text-white/30">Add your first worker to start tracking attendance.</div>
-            </div>
-            <button
-              onClick={() => setAddOpen(true)}
-              className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-50 px-3 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 transition dark:bg-indigo-500/15 dark:text-indigo-400 dark:hover:bg-indigo-500/25"
+      {/* ── Roll call ── */}
+      <div className="mx-auto max-w-5xl px-4">
+        {ready && perPerson.length > 0 && (
+          <section aria-label="People at home" className="mt-5 flex items-center gap-3 rounded-2xl border border-rule bg-surface p-3 sm:px-4">
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
+                homeEx ? "bg-accent text-accent-ink" : homeNow === null ? "bg-half-tint text-half-ink" : "bg-accent/10 text-accent"
+              }`}
+              aria-hidden
             >
-              <span>+</span> Add worker
-            </button>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-white/6">
-            {workerGroups.map((group) =>
-              group.workers.length === 1 ? (
-                <WorkerRow
-                  key={group.workers[0].id}
-                  worker={group.workers[0]}
-                  onArchive={() => handleArchive(group.workers[0])}
-                  onLink={activeWorkers.length >= 2 ? () => setLinkModal({ open: true, workerId: group.workers[0].id }) : undefined}
-                />
+              <IconHome size={20} />
+            </span>
+            <button type="button" onClick={() => setHousehold({})} className="min-w-0 flex-1 rounded-lg text-left">
+              {homeNow === null ? (
+                <>
+                  <span className="block text-[16px] font-semibold leading-tight text-ink">How many people at home?</span>
+                  <span className="mt-0.5 block truncate text-[13px] text-half-ink">
+                    {payFollowsLabel(perPerson.map((p) => p.worker.name))}
+                  </span>
+                </>
               ) : (
-                <div key={group.personId} className="border-l-2 border-indigo-300 dark:border-indigo-500/40">
-                  <div className="flex items-center gap-1.5 border-b border-slate-100 bg-indigo-50/60 px-4 py-2 dark:border-white/5 dark:bg-indigo-500/5">
-                    <svg className="h-3 w-3 text-indigo-400" viewBox="0 0 12 12" fill="none">
-                      <circle cx="6" cy="4" r="1.5" stroke="currentColor" strokeWidth="1.2"/>
-                      <circle cx="2.5" cy="9.5" r="1.5" stroke="currentColor" strokeWidth="1.2"/>
-                      <circle cx="9.5" cy="9.5" r="1.5" stroke="currentColor" strokeWidth="1.2"/>
-                      <path d="M6 5.5v2M6 7.5l-2 1.5M6 7.5l2 1.5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round"/>
-                    </svg>
-                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">Same person</span>
-                    <span className="text-[11px] text-slate-400 dark:text-white/30">· {group.workers.length} roles</span>
+                <>
+                  <span className="block text-[16px] font-semibold leading-tight text-ink">
+                    <span className={`num ${homeEx ? "text-accent" : ""}`}>{homeNow}</span> {homeNow === 1 ? "person" : "people"} at home
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] text-ink-3">
+                    {homeEx
+                      ? `${homeExEnd === todayISO ? "Today only" : `Until ${dayLabel(homeExEnd!)}`} · usually ${homeUsual ?? "—"}`
+                      : homeNext
+                        ? `Next: ${homeNext.count} from ${dayLabel(homeNext.fromDateISO)}`
+                        : payFollowsLabel(perPerson.map((p) => p.worker.name))}
+                  </span>
+                </>
+              )}
+            </button>
+            {homeNow === null ? (
+              <button
+                type="button"
+                onClick={() => setHousehold({})}
+                className="inline-flex h-10 shrink-0 items-center rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink transition hover:bg-accent-hover"
+              >
+                Set
+              </button>
+            ) : (
+              <CountStepper
+                label="People at home today"
+                value={homeNow}
+                highlight={!!homeEx}
+                onChange={(n) => setHousehold({ count: n })}
+              />
+            )}
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pb-3 pt-5 sm:pt-6">
+          <h2 className="text-[20px] font-semibold tracking-tight">Mark today</h2>
+          <ul className="flex gap-3 text-[12px] text-ink-3 sm:hidden" aria-hidden>
+            {STATUSES.map((st) => (
+              <li key={st} className="flex items-center gap-1">
+                <StatusGlyph status={st} size={13} className={statusText[st]} />
+                {statusShort[st]}
+              </li>
+            ))}
+          </ul>
+          <span className={`hidden items-center gap-1.5 text-[13px] sm:flex ${isPending ? "text-half-ink" : "text-ink-3"}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${isPending ? "animate-pulse bg-half" : "bg-worked"}`} />
+            {isPending ? "Saving…" : "Saved"}
+          </span>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-rule bg-surface">
+          {!ready ? (
+            <ul aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-3 border-b border-rule px-4 py-5 last:border-0">
+                  <div className="h-11 w-11 animate-pulse rounded-full bg-surface-2" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-36 animate-pulse rounded bg-surface-2" />
+                    <div className="h-1.5 w-full max-w-60 animate-pulse rounded bg-surface-2" />
                   </div>
-                  {group.workers.map((w) => (
-                    <WorkerRow
-                      key={w.id}
-                      worker={w}
-                      onArchive={() => handleArchive(w)}
-                      onUnlink={() => handleUnlink(w)}
-                    />
-                  ))}
-                </div>
-              )
+                  <div className="h-5 w-16 animate-pulse rounded bg-surface-2" />
+                </li>
+              ))}
+            </ul>
+          ) : active.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <p className="text-[18px] font-semibold">No workers yet</p>
+              <p className="mx-auto mt-1.5 max-w-xs text-[15px] leading-snug text-ink-3">
+                Add your cook, maid or driver. You&rsquo;ll mark each day here in one tap.
+              </p>
+              <PrimaryButton className="mt-5" onClick={() => setAddOpen(true)}>
+                <IconPlus size={18} /> Add worker
+              </PrimaryButton>
+            </div>
+          ) : (
+            <ul>
+              {groups.map((g) =>
+                g.personId ? (
+                  <li key={g.personId} className="border-b border-rule last:border-0">
+                    <div className="flex items-center justify-between gap-3 bg-surface-2 px-4 py-2 text-[13px] text-ink-3">
+                      <span className="flex items-center gap-1.5 font-medium text-ink-2">
+                        <IconLink size={15} /> Same person · {g.workers.length} roles
+                      </span>
+                      <span className="money text-[14px] text-ink-2">
+                        ₹{money(Math.max(0, g.workers.reduce((s, w) => s + (months.get(w.id)?.salary.grossPayable ?? 0) - (months.get(w.id)?.salary.deductionsTotal ?? 0), 0)))}
+                      </span>
+                    </div>
+                    <ul>
+                      {g.workers.map((w) => (
+                        <RollRow
+                          key={w.id}
+                          worker={w}
+                          wm={months.get(w.id)!}
+                          entry={todayEntry.get(w.id) ?? null}
+                          todayISO={todayISO}
+                          stampN={stamp?.id === w.id ? stamp.n : 0}
+                          onMark={(s) => markToday(w, s)}
+                        />
+                      ))}
+                    </ul>
+                  </li>
+                ) : (
+                  <RollRow
+                    key={g.workers[0]!.id}
+                    worker={g.workers[0]!}
+                    wm={months.get(g.workers[0]!.id)!}
+                    entry={todayEntry.get(g.workers[0]!.id) ?? null}
+                    todayISO={todayISO}
+                    stampN={stamp?.id === g.workers[0]!.id ? stamp.n : 0}
+                    onMark={(s) => markToday(g.workers[0]!, s)}
+                  />
+                ),
+              )}
+            </ul>
+          )}
+        </div>
+
+        {ready && active.length > 0 && (
+          <p className="mt-3 px-1 text-[13px] leading-snug text-ink-3">
+            Days you don&rsquo;t mark are counted as Worked. Open a worker to change an earlier day.
+          </p>
+        )}
+
+        {/* ── Former workers ── */}
+        {ready && former.length > 0 && (
+          <div className="mt-8">
+            <button
+              type="button"
+              onClick={() => setShowArchived(!formerOpen)}
+              aria-expanded={formerOpen}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg py-1 text-left text-[15px] font-medium text-ink-2 hover:text-ink"
+            >
+              <IconArchive size={18} />
+              Former workers
+              <span className="num rounded-full bg-surface-2 px-2 text-[13px] text-ink-3 ring-1 ring-rule">{former.length}</span>
+              {duesCount > 0 && (
+                <span className="text-[14px] font-semibold text-half-ink">
+                  {duesCount} final pay{duesCount === 1 ? "" : "s"} due
+                </span>
+              )}
+              <IconChevronDown size={16} className={`transition-transform ${formerOpen ? "rotate-180" : ""}`} />
+            </button>
+
+            {formerOpen && (
+              <ul className="mt-3 overflow-hidden rounded-2xl border border-rule bg-surface">
+                {former.map(({ worker: w, finalMonth, due, settled }) => (
+                  <li key={w.id} className="flex items-center gap-3 border-b border-rule px-4 py-3.5 last:border-0">
+                    <WorkerAvatar name={w.name} size={36} muted />
+                    <Link
+                      href={finalMonth ? `/workers/${w.id}?month=${finalMonth}` : `/workers/${w.id}`}
+                      className="min-w-0 flex-1 rounded-lg"
+                    >
+                      <span className="block truncate text-[16px] font-medium text-ink-2">{w.name}</span>
+                      <span className="block text-[13px] text-ink-3">
+                        {w.endDate && !w.archivedAt ? (
+                          <>
+                            Left {dayMonth(w.endDate)}
+                            {due > 0 ? (
+                              <>
+                                {" · "}
+                                <span className="font-semibold text-half-ink">
+                                  <span className="money">₹{money(due)}</span> to pay
+                                </span>
+                              </>
+                            ) : settled ? (
+                              " · settled"
+                            ) : null}
+                          </>
+                        ) : (
+                          `Archived ${w.archivedAt ? timeAgo(w.archivedAt) : ""}`
+                        )}
+                      </span>
+                    </Link>
+                    {due > 0 ? (
+                      <Link
+                        href={`/workers/${w.id}?month=${finalMonth}`}
+                        className="inline-flex h-10 shrink-0 items-center rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink transition hover:bg-accent-hover"
+                      >
+                        Settle
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRestore(w)}
+                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-accent hover:bg-accent/10"
+                      >
+                        <IconRestore size={17} /> {w.endDate ? "Rehire" : "Restore"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteTarget(w); setDeleteTyped(""); }}
+                      aria-label={`Delete ${w.name} permanently`}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-absent-tint hover:text-absent-ink"
+                    >
+                      <IconTrash size={18} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         )}
       </div>
 
-      {/* ── Archived section ── */}
-      {!initialLoading && archivedWorkers.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/6 dark:bg-white/1.5">
-          <button
-            type="button"
-            onClick={() => setShowArchived((v) => !v)}
-            className="flex w-full items-center justify-between px-5 py-3.5 text-sm transition hover:bg-slate-100 dark:hover:bg-white/2"
-          >
-            <div className="flex items-center gap-2 text-slate-400 font-medium dark:text-white/40">
-              <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none">
-                <path d="M2 4h12v2H2V4zM3 7h10l-1 6H4L3 7z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-              </svg>
-              Archived
-              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] dark:bg-white/10">{archivedWorkers.length}</span>
-            </div>
-            <span className={`text-slate-300 text-xs transition-transform duration-200 dark:text-white/25 ${showArchived ? "rotate-180" : ""}`}>▼</span>
-          </button>
+      <HouseholdSheet
+        open={!!household}
+        onClose={() => setHousehold(null)}
+        data={appData}
+        todayISO={todayISO}
+        initialCount={household?.count}
+        onCommit={persistAndSync}
+      />
 
-          {showArchived && (
-            <div className="divide-y divide-slate-100 border-t border-slate-200 dark:divide-white/5 dark:border-white/6">
-              {archivedWorkers.map((w) => (
-                <div key={w.id} className="flex items-center gap-3 px-4 py-3.5 opacity-60 hover:opacity-90 transition sm:px-5">
-                  <WorkerAvatar name={w.name} muted />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-slate-700 dark:text-white/70">{w.name}</div>
-                    <div className="text-xs text-slate-400 dark:text-white/30">Archived {w.archivedAt ? timeAgo(w.archivedAt) : ""}</div>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button onClick={() => handleRestore(w)} className="h-8 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition">
-                      Restore
-                    </button>
-                    <button onClick={() => openDeleteModal(w)} className="h-8 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 text-xs font-semibold text-rose-400 hover:bg-rose-500/20 transition">
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Add Worker Modal ── */}
-      {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center px-4 pb-4 sm:items-center sm:pb-0" onMouseDown={(e) => { if (e.target === e.currentTarget) setAddOpen(false); }}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-[#0D1117] dark:shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/7">
-              <div>
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">New worker</div>
-                <div className="mt-0.5 text-xs text-slate-500 dark:text-white/40">Add a worker to start tracking.</div>
+      {/* ── Add worker ── */}
+      <Sheet
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add worker"
+        description="You can change any of this later."
+        footer={
+          <PrimaryButton className="w-full" disabled={!canAdd} onClick={handleAdd}>
+            Add worker
+          </PrimaryButton>
+        }
+      >
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => { e.preventDefault(); handleAdd(); }}
+        >
+          <Field label="Name">
+            <input
+              autoFocus
+              value={draft.name}
+              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              placeholder="Sunita Devi"
+              autoComplete="off"
+              className={inputCls}
+            />
+          </Field>
+          <Field label="Role (optional)">
+            <input
+              value={draft.role}
+              onChange={(e) => setDraft((d) => ({ ...d, role: e.target.value }))}
+              placeholder="Cook, mornings"
+              autoComplete="off"
+              className={inputCls}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Started on">
+              <input
+                type="date"
+                value={draft.startDate}
+                onChange={(e) => setDraft((d) => ({ ...d, startDate: e.target.value }))}
+                className={inputCls}
+              />
+            </Field>
+            <Field label="Monthly salary">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[16px] text-ink-3">₹</span>
+                <input
+                  inputMode="numeric"
+                  value={draft.salary}
+                  onChange={(e) => setDraft((d) => ({ ...d, salary: e.target.value.replace(/[^\d]/g, "") }))}
+                  placeholder="12,000"
+                  className={`${inputCls} num pl-8`}
+                />
               </div>
-              <button onClick={() => setAddOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition text-lg leading-none dark:text-white/40 dark:hover:bg-white/6 dark:hover:text-white/70">×</button>
-            </div>
-            <div className="px-5 py-5 space-y-4">
-              <label className="grid gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-white/40">Name</span>
-                <input autoFocus value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); if (e.key === "Escape") setAddOpen(false); }} placeholder="e.g. Sunita Devi" className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/4 dark:text-white dark:placeholder:text-white/25" />
-              </label>
-              <label className="grid gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-white/40">Shift label <span className="normal-case font-normal tracking-normal text-slate-400 dark:text-white/25">(optional)</span></span>
-                <input value={draft.defaultShiftLabel} onChange={(e) => setDraft((d) => ({ ...d, defaultShiftLabel: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); if (e.key === "Escape") setAddOpen(false); }} placeholder="e.g. Morning shift" className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-white/4 dark:text-white dark:placeholder:text-white/25" />
-              </label>
-              <label className="grid gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-white/40">Start date <span className="normal-case font-normal tracking-normal text-slate-400 dark:text-white/25">(optional)</span></span>
-                <input type="date" value={draft.startDate} onChange={(e) => setDraft((d) => ({ ...d, startDate: e.target.value }))} className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 scheme-dark dark:border-white/10 dark:bg-white/4 dark:text-white" />
-              </label>
-              <div className="flex gap-3 pt-1">
-                <button onClick={() => setAddOpen(false)} className="h-11 flex-1 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-500 hover:bg-slate-100 transition dark:border-white/10 dark:bg-white/4 dark:text-white/60 dark:hover:bg-white/7">Cancel</button>
-                <button type="button" onClick={handleAdd} disabled={!canAdd || isPending} className={`h-11 flex-1 rounded-xl text-sm font-semibold transition ${canAdd ? "bg-indigo-500 text-white hover:bg-indigo-400 shadow-[0_4px_14px_rgba(99,102,241,0.35)]" : "bg-slate-100 text-slate-300 dark:bg-white/6 dark:text-white/25"}`}>Add worker</button>
-              </div>
-            </div>
+            </Field>
           </div>
-        </div>
-      )}
+          <button type="submit" hidden />
+        </form>
+      </Sheet>
 
-      {/* ── Link Modal ── */}
-      {linkModal.open && linkModal.workerId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setLinkModal({ open: false, workerId: null }); }}>
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm dark:bg-black/70" />
-          <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-[#0D1117] dark:shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/7">
-              <div>
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">Link as same person</div>
-                <div className="mt-0.5 text-xs text-slate-500 dark:text-white/40">Pick the other role of the same person.</div>
-              </div>
-              <button onClick={() => setLinkModal({ open: false, workerId: null })} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition text-lg leading-none dark:text-white/40 dark:hover:bg-white/6 dark:hover:text-white/70">×</button>
-            </div>
-            <div className="max-h-72 overflow-y-auto p-2">
-              {linkableWorkers.length === 0 ? (
-                <div className="py-8 text-center text-sm text-slate-400 dark:text-white/30">No other workers to link with.</div>
-              ) : (
-                linkableWorkers.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => handleLink(linkModal.workerId!, w.id)}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/5"
-                  >
-                    <WorkerAvatar name={w.name} />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{w.name}</div>
-                      {w.defaultShiftLabel && <div className="text-xs text-slate-400 dark:text-white/35">{w.defaultShiftLabel}</div>}
-                      {w.personId && <div className="text-[11px] text-indigo-500 dark:text-indigo-400">Already in a group — will merge</div>}
-                    </div>
-                    <svg className="h-4 w-4 shrink-0 text-slate-300 dark:text-white/20" viewBox="0 0 14 14" fill="none">
-                      <path d="M5 7h4M7 5l2 2-2 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </button>
-                ))
-              )}
-            </div>
+      {/* ── Delete (permanent) ── */}
+      <Sheet
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.name ?? ""}?`}
+        description="All attendance, salary and advance records for this worker will be removed. This can't be undone."
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <QuietButton onClick={() => setDeleteTarget(null)}>Cancel</QuietButton>
+            <PrimaryButton
+              tone="danger"
+              disabled={!deleteTarget || deleteTyped.trim().toLowerCase() !== deleteTarget.name.trim().toLowerCase()}
+              onClick={confirmDelete}
+            >
+              Delete
+            </PrimaryButton>
           </div>
-        </div>
-      )}
-
-      {/* ── Delete Modal ── */}
-      {deleteModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeDeleteModal(); }}>
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm dark:bg-black/70" />
-          <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-[#0D1117] dark:shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
-            <div className="border-b border-slate-100 px-5 py-4 dark:border-white/7">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">Delete permanently</div>
-              <div className="mt-0.5 text-xs text-slate-500 dark:text-white/40">This removes all attendance, salary, and deduction data.</div>
-            </div>
-            <div className="px-5 py-5 space-y-4">
-              <div className="rounded-xl border border-rose-500/20 bg-rose-500/8 px-4 py-3">
-                <div className="text-xs text-rose-600 dark:text-rose-300/70">Type to confirm:</div>
-                <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{deleteModal.workerName}</div>
-              </div>
-              <input autoFocus value={deleteModal.typed} onChange={(e) => setDeleteModal((m) => ({ ...m, typed: e.target.value }))} onKeyDown={(e) => { if (e.key === "Escape") closeDeleteModal(); if (e.key === "Enter") confirmDeleteModal(); }} placeholder="Type name here" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10 dark:border-white/10 dark:bg-white/4 dark:text-white dark:placeholder:text-white/20" />
-              <div className="flex gap-3">
-                <button onClick={closeDeleteModal} className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/4 dark:text-white/60 dark:hover:bg-white/7">Cancel</button>
-                <button onClick={confirmDeleteModal} disabled={deleteModal.typed.trim().toLowerCase() !== deleteModal.workerName.trim().toLowerCase() || isPending} className={`h-10 flex-1 rounded-xl text-sm font-semibold transition ${deleteModal.typed.trim().toLowerCase() === deleteModal.workerName.trim().toLowerCase() && !isPending ? "bg-rose-500 text-white hover:bg-rose-400" : "bg-slate-100 text-slate-300 dark:bg-white/6 dark:text-white/25"}`}>Delete permanently</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+        }
+      >
+        <Field label={`Type “${deleteTarget?.name ?? ""}” to confirm`}>
+          <input
+            autoFocus
+            value={deleteTyped}
+            onChange={(e) => setDeleteTyped(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") confirmDelete(); }}
+            autoComplete="off"
+            className={inputCls}
+          />
+        </Field>
+      </Sheet>
     </main>
   );
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
+// ── Row ──────────────────────────────────────────────────────────────────────
 
-function WorkerAvatar({ name, muted = false }: { name: string; muted?: boolean }) {
-  const initials = name.split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("");
-  const hue = name.charCodeAt(0) % 6;
-  const colors = [
-    "from-indigo-500/50 to-violet-500/50",
-    "from-emerald-500/50 to-teal-500/50",
-    "from-amber-500/50 to-orange-500/50",
-    "from-rose-500/50 to-pink-500/50",
-    "from-cyan-500/50 to-sky-500/50",
-    "from-violet-500/50 to-purple-500/50",
-  ];
+function RollRow({
+  worker,
+  wm,
+  entry,
+  todayISO,
+  stampN,
+  onMark,
+}: {
+  worker: Worker;
+  wm: WorkerMonth;
+  entry: ShiftEntry | null;
+  todayISO: string;
+  stampN: number;
+  onMark: (s: ShiftStatus) => void;
+}) {
+  const notStarted = !!worker.startDate && worker.startDate > todayISO;
+  const lastDay = worker.endDate ? (worker.endDate === todayISO ? "last day today" : `last day ${dayMonth(worker.endDate)}`) : null;
+  const t = wm.totals;
+  const tally = [
+    `${t.worked} worked`,
+    t.half ? `${t.half} half` : null,
+    t.absent ? `${t.absent} absent` : null,
+    t.off ? `${t.off} off` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const amount =
+    wm.source === "none" ? (
+      <Link href={`/workers/${worker.id}?edit=salary`} className="text-[14px] font-semibold text-accent hover:underline">
+        Set salary
+      </Link>
+    ) : wm.missingPersonCount ? (
+      <span className="text-[14px] font-medium text-half-ink">Needs count</span>
+    ) : (
+      <span className="money text-ink">₹{money(wm.salary.netPayable)}</span>
+    );
+
+  const control = notStarted ? (
+    <p className="flex h-11 items-center text-[14px] text-ink-3 sm:justify-end">
+      Starts {new Date(worker.startDate + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+    </p>
+  ) : wm.locked ? (
+    <p className="flex h-11 items-center gap-1.5 text-[14px] text-ink-3 sm:justify-end">
+      <IconLock size={16} /> Settled
+    </p>
+  ) : (
+    <TodayControl name={worker.name} value={entry?.status ?? null} stampN={stampN} onChange={onMark} />
+  );
+
   return (
-    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br ${colors[hue]} ${muted ? "opacity-50" : ""}`}>
-      <span className="text-xs font-bold text-white">{initials}</span>
+    <li className="border-b border-rule last:border-0">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_7.5rem] sm:gap-x-5 sm:py-4">
+        <span className="sm:hidden"><WorkerAvatar name={worker.name} size={38} /></span>
+        <span className="hidden sm:block"><WorkerAvatar name={worker.name} /></span>
+
+        <Link href={`/workers/${worker.id}`} className="group min-w-0 rounded-lg">
+          <span className="flex items-center gap-1 text-[16px] font-semibold leading-tight text-ink sm:text-[17px]">
+            <span className="line-clamp-2 sm:truncate">{worker.name}</span>
+            <IconChevronRight size={16} className="hidden shrink-0 text-ink-3 transition sm:block group-hover:translate-x-0.5 group-hover:text-ink" />
+          </span>
+          {/* phones: role only — the strip carries the tally; tablet+: role and tally */}
+          <span className="mt-0.5 block truncate text-[14px] text-ink-3 sm:hidden">
+            {[worker.defaultShiftLabel, lastDay].filter(Boolean).join(" · ") || " "}
+          </span>
+          <span className="mt-0.5 hidden text-[14px] text-ink-3 sm:block">
+            {[worker.defaultShiftLabel, lastDay, notStarted ? null : tally].filter(Boolean).join(" · ")}
+          </span>
+          {!notStarted && (
+            <span className="hidden sm:block">
+              <MonthStrip wm={wm} todayISO={todayISO} startISO={worker.startDate} />
+            </span>
+          )}
+          {!notStarted && <span className="sr-only">This month: {tally}.</span>}
+        </Link>
+
+        <div className="hidden text-right sm:order-last sm:block">
+          <div className="text-[19px] leading-none">{amount}</div>
+          {wm.source !== "none" && !wm.missingPersonCount && (
+            <div className="mt-1 text-[13px] text-ink-3">{wm.locked ? "settled" : "so far"}</div>
+          )}
+        </div>
+
+        <div>{control}</div>
+
+        {/* phones: strip and ₹ share the second line, under the name */}
+        {!notStarted && (
+          <div className="col-start-2 col-end-4 mt-2 flex items-center gap-3 sm:hidden">
+            <div className="min-w-0 flex-1">
+              <MonthStrip wm={wm} todayISO={todayISO} startISO={worker.startDate} />
+            </div>
+            <div className="shrink-0 text-[16px] leading-none">
+              {amount}
+              {wm.source !== "none" && !wm.missingPersonCount && (
+                <span className="ml-1 text-[12px] text-ink-3">{wm.locked ? "settled" : "so far"}</span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function TodayControl({
+  name,
+  value,
+  stampN,
+  onChange,
+}: {
+  name: string;
+  value: ShiftStatus | null;
+  stampN: number;
+  onChange: (s: ShiftStatus) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={`Today for ${name}`} className="flex gap-0.5 rounded-xl bg-surface-2 p-0.5 sm:gap-1 sm:p-1">
+      {STATUSES.map((s) => {
+        const on = value === s;
+        return (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={statusLabel[s]}
+            title={statusLabel[s]}
+            onClick={() => onChange(s)}
+            className={`flex h-10 w-10 items-center justify-center gap-1.5 rounded-[10px] text-[14px] font-medium transition sm:h-10 sm:w-auto sm:px-3 ${
+              on ? `${statusSelected[s]} ring-1` : "text-ink-3 hover:bg-surface hover:text-ink-2"
+            }`}
+          >
+            <StatusGlyph
+              key={on ? `${s}-${stampN}` : s}
+              status={s}
+              size={20}
+              stamp={on && stampN > 0}
+              className={on ? statusText[s] : "text-current opacity-80"}
+            />
+            <span className="hidden sm:inline">{statusShort[s]}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function WorkerRow({
-  worker,
-  onArchive,
-  onLink,
-  onUnlink,
-}: {
-  worker: Worker;
-  onArchive: () => void;
-  onLink?: () => void;
-  onUnlink?: () => void;
-}) {
+/**
+ * Month at a glance, in the same shape code as the glyphs:
+ * Worked solid · Half half-filled · Absent struck outline · Off hollow · unmarked dot · upcoming faint.
+ */
+const stripStyle = (s: ShiftStatus | undefined, upcoming: boolean): React.CSSProperties => {
+  const ring = (c: string) => ({ boxShadow: `inset 0 0 0 1.25px var(${c})` });
+  if (!s) {
+    return upcoming
+      ? { background: "color-mix(in oklab, var(--rule) 70%, transparent)" }
+      : { background: "radial-gradient(circle, var(--ink-3) 1.4px, transparent 1.6px)" };
+  }
+  switch (s) {
+    case "WORKED":
+      return { background: "var(--worked)" };
+    case "HALF":
+      return { ...ring("--half"), background: "linear-gradient(to top, var(--half) 50%, transparent 50%)" };
+    case "ABSENT":
+      return {
+        ...ring("--absent"),
+        background:
+          "linear-gradient(to top right, transparent calc(50% - 0.8px), var(--absent) calc(50% - 0.8px), var(--absent) calc(50% + 0.8px), transparent calc(50% + 0.8px))",
+      };
+    case "OFF":
+      return ring("--off");
+  }
+};
+
+function MonthStrip({ wm, todayISO, startISO }: { wm: WorkerMonth; todayISO: string; startISO?: string }) {
+  const [y, m] = wm.monthKey.split("-").map(Number) as [number, number];
+  const days = new Date(y, m, 0).getDate();
+  const byDate = new Map(wm.entries.map((e) => [e.dateISO, e.status]));
   return (
-    <div className="group relative flex items-center gap-3 px-4 py-4 transition hover:bg-slate-50 sm:px-5 dark:hover:bg-white/2.5">
-      <Link href={`/workers/${worker.id}`} className="absolute inset-0 z-0" aria-label={`Open ${worker.name}`} />
-
-      <WorkerAvatar name={worker.name} />
-
-      <div className="relative z-10 min-w-0 flex-1 pointer-events-none select-none">
-        <div className="truncate text-sm font-semibold text-slate-900 dark:text-white/90">{worker.name}</div>
-        {(worker.defaultShiftLabel || worker.startDate) && (
-          <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400 dark:text-white/35">
-            {worker.defaultShiftLabel && <span>{worker.defaultShiftLabel}</span>}
-            {worker.defaultShiftLabel && worker.startDate && <span className="text-slate-200 dark:text-white/15">·</span>}
-            {worker.startDate && <span>Since {worker.startDate}</span>}
-          </div>
-        )}
-      </div>
-
-      <div className="relative z-10 flex shrink-0 items-center gap-2">
-        {/* Mobile archive */}
-        <button
-          onClick={(e) => { e.stopPropagation(); onArchive(); }}
-          className="flex h-8 items-center rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-500 transition hover:border-amber-400/50 hover:bg-amber-50 hover:text-amber-600 sm:hidden dark:border-white/10 dark:text-white/40 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
-        >
-          Archive
-        </button>
-
-        <div className="hidden sm:flex items-center gap-2">
-          {/* Unlink button — only for workers in a group */}
-          {onUnlink && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onUnlink(); }}
-              title="Unlink from same person"
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-rose-400/50 hover:bg-rose-50 hover:text-rose-500 transition dark:border-white/10 dark:text-white/35 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
-            >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 14 14" fill="none">
-                <path d="M9 5a2.5 2.5 0 0 1 0 3.5l-1 1A2.5 2.5 0 0 1 4.5 6l.5-.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-                <path d="M5 9a2.5 2.5 0 0 1 0-3.5l1-1A2.5 2.5 0 0 1 9.5 8l-.5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-                <path d="M4 4l6 6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-              </svg>
-            </button>
-          )}
-
-          {/* Link button — only for solo workers */}
-          {onLink && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onLink(); }}
-              title="Link with another worker (same person)"
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-indigo-400/50 hover:bg-indigo-50 hover:text-indigo-500 transition dark:border-white/10 dark:text-white/35 dark:hover:border-indigo-500/30 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
-            >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 14 14" fill="none">
-                <path d="M8.5 5.5a2.5 2.5 0 0 1 0 3.5l-1 1A2.5 2.5 0 0 1 4 6.5l.5-.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-                <path d="M5.5 8.5a2.5 2.5 0 0 1 0-3.5l1-1A2.5 2.5 0 0 1 10 7.5l-.5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-              </svg>
-            </button>
-          )}
-
-          <button
-            onClick={(e) => { e.stopPropagation(); onArchive(); }}
-            title="Archive"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-amber-400/50 hover:bg-amber-50 hover:text-amber-600 transition dark:border-white/10 dark:text-white/35 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
-          >
-            <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none">
-              <path d="M2 4h12v2H2V4z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-              <path d="M3 6h10l-1 7H4L3 6z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-              <path d="M6 9.5h4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-            </svg>
-          </button>
-          <Link
-            href={`/workers/${worker.id}`}
-            className="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-900 hover:text-white transition dark:border-white/10 dark:bg-white/4 dark:text-white/60 dark:hover:bg-white dark:hover:text-slate-900"
-          >
-            Open →
-          </Link>
-        </div>
-      </div>
-    </div>
+    <span aria-hidden className="mt-2 flex max-w-[22rem] gap-[2px] sm:mt-2.5">
+      {Array.from({ length: days }, (_, i) => {
+        const iso = `${wm.monthKey}-${String(i + 1).padStart(2, "0")}`;
+        const before = !!startISO && iso < startISO;
+        const isToday = iso === todayISO;
+        return (
+          <span
+            key={iso}
+            style={before ? undefined : stripStyle(byDate.get(iso), iso > todayISO)}
+            className={`h-[9px] flex-1 rounded-[2px] ${isToday ? "outline-solid outline-[1.5px] outline-offset-[1.5px] outline-ink" : ""}`}
+          />
+        );
+      })}
+    </span>
   );
 }

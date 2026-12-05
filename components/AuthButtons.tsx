@@ -29,10 +29,7 @@ export function AuthButtons() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3">
-        <div className="h-9 w-9 animate-pulse rounded-full bg-slate-200 dark:bg-white/10" />
-        <div className="h-4 w-28 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
-      </div>
+      <div className="h-9 w-9 animate-pulse rounded-full bg-white/15" aria-hidden />
     );
   }
 
@@ -40,7 +37,7 @@ export function AuthButtons() {
     return (
       <button
         onClick={() => signIn("google")}
-        className="inline-flex h-9 items-center rounded-lg bg-white px-3 text-sm font-semibold text-slate-900 hover:brightness-95"
+        className="inline-flex h-9 items-center rounded-full bg-white px-3.5 text-[14px] font-semibold text-band hover:brightness-95"
       >
         Continue with Google
       </button>

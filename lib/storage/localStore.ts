@@ -123,6 +123,31 @@ export const archiveWorker = (workerId: string): AppData => {
   });
 };
 
+/**
+ * Ends employment: records the last working day and drops any days marked after it.
+ * Callers must make sure none of the dropped days sit in a settled month.
+ */
+export const endEmployment = (workerId: string, lastDayISO: string): AppData => {
+  const data = loadAppData();
+  const now = Date.now();
+  return saveAppData({
+    ...data,
+    workers: data.workers.map((w) => (w.id === workerId ? { ...w, endDate: lastDayISO, updatedAt: now } : w)),
+    entries: data.entries.filter((e) => !(e.workerId === workerId && e.dateISO > lastDayISO)),
+  });
+};
+
+/** Takes a worker back on: clears the last working day and any archive. */
+export const rehireWorker = (workerId: string): AppData => {
+  const data = loadAppData();
+  return saveAppData({
+    ...data,
+    workers: data.workers.map((w) =>
+      w.id === workerId ? { ...w, endDate: undefined, archivedAt: undefined, updatedAt: Date.now() } : w
+    ),
+  });
+};
+
 export const restoreWorker = (workerId: string): AppData => {
   const data = loadAppData();
   return saveAppData({
@@ -183,6 +208,13 @@ export const upsertEntry = (entry: ShiftEntry): AppData => {
       : [entry, ...data.entries];
 
   return saveAppData({ ...data, entries: nextEntries });
+};
+
+/** Insert many new entries in one write (used by auto-fill). */
+export const addEntries = (entries: ShiftEntry[]): AppData => {
+  const data = loadAppData();
+  if (entries.length === 0) return data;
+  return saveAppData({ ...data, entries: [...entries, ...data.entries] });
 };
 
 // -------------------------
@@ -283,6 +315,12 @@ export const deletePersonCountEntry = (entryId: string): AppData => {
     ...data,
     personCountLog: data.personCountLog.filter((p) => p.id !== entryId),
   });
+};
+
+/** Replace the whole people-at-home log (writes go through lib/salary/householdCount). */
+export const saveHouseholdLog = (log: PersonCountEntry[]): AppData => {
+  const data = loadAppData();
+  return saveAppData({ ...data, personCountLog: log });
 };
 
 export const getMonthPersonCounts = (monthKey: string): PersonCountEntry[] => {

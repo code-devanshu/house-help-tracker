@@ -17,10 +17,10 @@ import { showToast } from "@/components/Toast";
 import { useTheme } from "@/components/ThemeProvider";
 import { deleteDeduction, loadAppData, saveAppData, upsertDeduction } from "@/lib/storage/localStore";
 import type { AppData } from "@/lib/storage/schema";
-import { addMonths, daysInMonth, monthLabel } from "@/lib/utils/date";
+import { addMonths, monthLabel } from "@/lib/utils/date";
 import { makeId } from "@/lib/utils/id";
 import { getAppData, syncAppData } from "../workers/action";
-import { buildPersonSegments } from "@/lib/salary/calcSalary";
+import { computeWorkerMonth } from "@/lib/salary/workerMonth";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -35,8 +35,12 @@ function shortMonth(monthKey: string) {
   return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "short" });
 }
 
-function workerActiveInMonth(w: { startDate?: string; archivedAt?: number }, monthKey: string) {
+const toISODateLocal = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function workerActiveInMonth(w: { startDate?: string; endDate?: string; archivedAt?: number }, monthKey: string) {
   if (w.startDate && monthKey < w.startDate.slice(0, 7)) return false;
+  if (w.endDate && monthKey > w.endDate.slice(0, 7)) return false;
   if (w.archivedAt) {
     const archivedMonth = new Date(w.archivedAt).toISOString().slice(0, 7);
     if (monthKey > archivedMonth) return false;
@@ -45,66 +49,24 @@ function workerActiveInMonth(w: { startDate?: string; archivedAt?: number }, mon
 }
 
 function computeWorkerPay(workerId: string, monthKey: string, appData: AppData) {
-  const cfg = appData.salaryConfigs.find(
-    (s) => s.workerId === workerId && s.monthKey === monthKey,
-  );
-  const [y, m] = monthKey.split("-").map(Number) as [number, number];
-  const days = daysInMonth(new Date(y, m - 1, 1));
-  const entries = appData.entries.filter(
-    (e) => e.workerId === workerId && e.dateISO.startsWith(monthKey),
-  );
-  const totals = { worked: 0, half: 0, absent: 0, off: 0 };
-  for (const e of entries) {
-    if (e.status === "WORKED") totals.worked++;
-    else if (e.status === "HALF") totals.half++;
-    else if (e.status === "ABSENT") totals.absent++;
-    else if (e.status === "OFF") totals.off++;
-  }
-  if (!cfg) return { ...totals, net: 0, gross: 0, deductionsTotal: 0, hasSalary: false };
-
-  let gross: number;
-  if (cfg.perPersonRate && cfg.perPersonRate > 0) {
-    const personCountEntries = (appData.personCountLog ?? []).filter((p) => p.monthKey === monthKey);
-    const segments = buildPersonSegments(monthKey, personCountEntries, entries);
-    if (segments.length > 0) {
-      let segGross = 0;
-      let remainingAllowance = cfg.paidOffAllowance;
-      for (const seg of segments) {
-        const segDailyRate = cfg.perPersonRate * seg.count / days;
-        segGross += seg.worked * segDailyRate + seg.half * (segDailyRate / 2);
-        const segShortfall = seg.absent + seg.half * 0.5 + seg.off;
-        const segCovered = Math.min(segShortfall, remainingAllowance);
-        remainingAllowance = Math.max(0, remainingAllowance - segCovered);
-        segGross += segCovered * segDailyRate;
-      }
-      gross = segGross;
-    } else {
-      gross = 0; // no person count set → no salary
-    }
-  } else {
-    const perDay = days > 0 ? cfg.monthlySalary / days : 0;
-    const totalShortfall = totals.absent + totals.half * 0.5 + totals.off;
-    const coveredByAllowance = Math.min(totalShortfall, cfg.paidOffAllowance);
-    gross = totals.worked * perDay + totals.half * (perDay / 2) + coveredByAllowance * perDay;
-  }
-
-  const deductionsTotal = appData.deductions
-    .filter((d) => d.workerId === workerId && d.monthKey === monthKey)
-    .reduce(
-      (s, d) => s + (Number.isFinite(d.amount) && d.amount > 0 ? d.amount : 0),
-      0,
-    );
+  // One calculation for every screen: same carry-over, per-person and paid-off rules as the worker page.
+  const wm = computeWorkerMonth(appData, workerId, monthKey);
+  const { worked, half, absent, off } = wm.totals;
+  if (wm.source === "none") return { worked, half, absent, off, net: 0, gross: 0, deductionsTotal: 0, hasSalary: false };
   return {
-    ...totals,
-    net: Math.max(0, gross - deductionsTotal),
-    gross,
-    deductionsTotal,
+    worked,
+    half,
+    absent,
+    off,
+    net: wm.salary.netPayable,
+    gross: wm.salary.grossPayable,
+    deductionsTotal: wm.salary.deductionsTotal,
     hasSalary: true,
   };
 }
 
 function computeGroupedTotalNet(
-  workers: { id: string; personId?: string; startDate?: string; archivedAt?: number }[],
+  workers: { id: string; personId?: string; startDate?: string; endDate?: string; archivedAt?: number }[],
   monthKey: string,
   appData: AppData,
 ): number {
@@ -199,7 +161,7 @@ export default function DashboardPage() {
   }, []);
 
   const activeWorkers = useMemo(
-    () => appData.workers.filter((w) => !w.archivedAt),
+    () => appData.workers.filter((w) => !w.archivedAt && !(w.endDate && w.endDate < toISODateLocal(new Date()))),
     [appData.workers],
   );
 
@@ -275,7 +237,7 @@ export default function DashboardPage() {
     saveAppData(updated);
     setAppData(updated);
     startTransition(async () => {
-      const result = await syncAppData(updated);
+      const result = await syncAppData(updated).catch(() => ({ ok: false as const, error: "offline" }));
       if (!result.ok) showToast("Sync failed. Changes saved locally.", "error");
     });
   };
@@ -302,7 +264,7 @@ export default function DashboardPage() {
     setAppData(updated);
     setQuickDeduct(null);
     startTransition(async () => {
-      const result = await syncAppData(updated);
+      const result = await syncAppData(updated).catch(() => ({ ok: false as const, error: "offline" }));
       if (!result.ok) showToast("Sync failed. Deduction saved locally.", "error");
     });
   };
@@ -364,7 +326,7 @@ export default function DashboardPage() {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-white/40">
             {activeWorkers.length} active
             {allWorkers.length > activeWorkers.length && (
-              <span className="text-slate-300 dark:text-white/25"> · {allWorkers.length - activeWorkers.length} archived</span>
+              <span className="text-slate-300 dark:text-white/25"> · {allWorkers.length - activeWorkers.length} former</span>
             )}
           </p>
         </div>
@@ -589,13 +551,14 @@ export default function DashboardPage() {
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 type BreakdownRowData = {
-  worker: { id: string; name: string; archivedAt?: number; personId?: string };
+  worker: { id: string; name: string; archivedAt?: number; endDate?: string; personId?: string };
   net: number; gross: number; deductionsTotal: number; hasSalary: boolean;
   worked: number; half: number; absent: number;
 };
 
 function BreakdownRow({ row, maxNet, compact = false, monthKey }: { row: BreakdownRowData; maxNet: number; compact?: boolean; monthKey: string }) {
   const { worker, net, gross, deductionsTotal, hasSalary, worked, half, absent } = row;
+  const left = !!worker.endDate && worker.endDate < toISODateLocal(new Date());
   return (
     <Link
       href={`/workers/${worker.id}?month=${monthKey}`}
@@ -604,8 +567,8 @@ function BreakdownRow({ row, maxNet, compact = false, monthKey }: { row: Breakdo
       <WorkerAvatar name={worker.name} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className={`truncate text-sm font-semibold ${worker.archivedAt ? "text-slate-400 dark:text-white/45" : "text-slate-800 dark:text-white/85"}`}>{worker.name}</span>
-          {worker.archivedAt && <span className="shrink-0 rounded-full border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-white/10 dark:text-white/30">archived</span>}
+          <span className={`truncate text-sm font-semibold ${worker.archivedAt || left ? "text-slate-400 dark:text-white/45" : "text-slate-800 dark:text-white/85"}`}>{worker.name}</span>
+          {(worker.archivedAt || left) && <span className="shrink-0 rounded-full border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-white/10 dark:text-white/30">{left ? "left" : "archived"}</span>}
         </div>
         {hasSalary ? (
           <div className="mt-0.5 flex items-center gap-2">

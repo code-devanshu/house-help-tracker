@@ -5,6 +5,7 @@ export type Worker = {
   name: string;
   defaultShiftLabel?: string;
   startDate?: string; // YYYY-MM-DD — the date this worker started
+  endDate?: string; // YYYY-MM-DD — last working day; nothing after it is counted
 
   archivedAt?: number;
   personId?: string; // shared ID across multiple workers who are the same physical person
@@ -56,15 +57,20 @@ export type SalaryConfig = {
 };
 
 /**
- * ✅ Household person count change log
- * Tracks when the number of persons in the house changes, per month.
- * Used to calculate per-person salary for workers whose pay depends on household size.
+ * ✅ Household person count ("people at home")
+ * One number for the whole house; per-person salaries multiply by it.
+ *
+ * - No `toDateISO`: a change to the usual count. It applies from `fromDateISO`
+ *   until the next usual-count change, across months.
+ * - With `toDateISO`: a temporary exception (guests, someone away). It applies
+ *   only from `fromDateISO` to `toDateISO` inclusive, then the usual count returns.
  */
 export type PersonCountEntry = {
   id: string;
-  monthKey: string; // YYYY-MM
-  fromDateISO: string; // YYYY-MM-DD — this count applies from this date onwards
-  count: number; // number of persons from this date until next entry or end of month
+  monthKey: string; // YYYY-MM of fromDateISO (kept for older readers)
+  fromDateISO: string; // YYYY-MM-DD
+  toDateISO?: string; // YYYY-MM-DD, inclusive — only for temporary exceptions
+  count: number;
   createdAt: number;
   updatedAt: number;
 };

@@ -44,7 +44,6 @@ export function AuthUserChip({ image, name, email, initials, signOut }: Props) {
   // FIX: We use onPointerDown to beat the document listener
   const handleSignOut = (e: React.PointerEvent | React.MouseEvent) => {
     e.stopPropagation(); // Stop the document listener from seeing this click
-    console.log("SIGN OUT TRIGGERED");
     signOut();
     setOpen(false);
   };
@@ -55,7 +54,8 @@ export function AuthUserChip({ image, name, email, initials, signOut }: Props) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full transition hover:opacity-80 focus:outline-none ring-2 ring-transparent focus:ring-indigo-500/50"
+        aria-label="Account" aria-expanded={open}
+        className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/20 transition hover:ring-white/40"
       >
         {image ? (
           <Image
@@ -67,7 +67,7 @@ export function AuthUserChip({ image, name, email, initials, signOut }: Props) {
             priority
           />
         ) : (
-          <span className="flex h-full w-full items-center justify-center bg-indigo-600 text-xs font-semibold text-white">
+          <span className="flex h-full w-full items-center justify-center bg-band-2 text-[13px] font-semibold text-band-ink">
             {initials}
           </span>
         )}
@@ -75,12 +75,12 @@ export function AuthUserChip({ image, name, email, initials, signOut }: Props) {
 
       {/* Dropdown Menu */}
       {open && (
-        <div className="absolute right-0 top-12 z-1000 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_25px_70px_rgba(0,0,0,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0B1020]/95 dark:shadow-[0_25px_70px_rgba(0,0,0,0.65)]">
-          <div className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-            <div className="truncate text-sm font-semibold text-slate-900 dark:text-white/90">
+        <div className="absolute right-0 top-12 z-1000 w-60 overflow-hidden rounded-2xl border border-rule bg-surface text-ink shadow-[0_18px_48px_rgb(10_9_30/0.22)]">
+          <div className="border-b border-rule px-4 py-3">
+            <div className="truncate text-[15px] font-semibold text-ink">
               {name ?? "Signed in"}
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-white/45">
+            <div className="mt-0.5 truncate text-[13px] text-ink-3">
               {email}
             </div>
           </div>
@@ -88,7 +88,7 @@ export function AuthUserChip({ image, name, email, initials, signOut }: Props) {
           <button
             type="button"
             onPointerDown={handleSignOut}
-            className="w-full cursor-pointer px-4 py-3 text-left text-sm font-semibold text-rose-500 transition hover:bg-slate-50 focus:outline-none dark:text-rose-300 dark:hover:bg-white/5"
+            className="w-full cursor-pointer px-4 py-3 text-left text-[15px] font-semibold text-absent-ink transition hover:bg-surface-2"
           >
             Logout
           </button>
