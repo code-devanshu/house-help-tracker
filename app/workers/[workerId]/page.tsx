@@ -28,7 +28,7 @@ import {
   IconUnlock,
 } from "@/components/icons";
 import { countOn, editEntry, setDay, usualEntries, usualOn } from "@/lib/salary/householdCount";
-import { computeWorkerMonth, hasLeft, money, monthKeyOf, unmarkedPastDays } from "@/lib/salary/workerMonth";
+import { computeWorkerMonth, earnedThrough, givenSoFar, hasLeft, money, monthKeyOf, unmarkedPastDays } from "@/lib/salary/workerMonth";
 import {
   addEntries,
   deleteDeduction,
@@ -47,11 +47,13 @@ import { getMonthDays, getWeekdayIndexMon0, monthLabel, toISODate, weekdayShort 
 import { makeId } from "@/lib/utils/id";
 import { syncAppData } from "../action";
 import { createWorkerShareLink } from "../shareActions";
+import { PaidSeal } from "@/components/PaidSeal";
 
 const longDate = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 const shortDate = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const dayMonth = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 export default function WorkerMonthPage() {
   const params = useParams<{ workerId?: string }>();
@@ -85,6 +87,7 @@ export default function WorkerMonthPage() {
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [householdOpen, setHouseholdOpen] = useState(false);
+  const [payNowOpen, setPayNowOpen] = useState(false);
 
   const [stamp, setStamp] = useState<{ iso: string; n: number } | null>(null);
   const [settledNow, setSettledNow] = useState(false);
@@ -255,6 +258,28 @@ export default function WorkerMonthPage() {
     );
   };
 
+  /** Salary for days already worked, handed over before the month ends. It comes off the month-end pay. */
+  const payEarned = (amount: number, throughISO: string) => {
+    if (locked) return;
+    const now = Date.now();
+    commit(
+      upsertDeduction({
+        id: makeId("deduct"),
+        workerId,
+        monthKey,
+        dateISO: todayISO,
+        amount,
+        note: `Salary up to ${dayMonth(throughISO)}`,
+        kind: "earned",
+        throughISO,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    );
+    setPayNowOpen(false);
+    showToast(`₹${money(amount)} paid to ${worker.name.split(" ")[0]}. It comes off ${monthName}'s final pay.`, "success");
+  };
+
   const removeAdvance = (id: string) => {
     if (locked) return;
     commit(deleteDeduction(id));
@@ -349,6 +374,26 @@ export default function WorkerMonthPage() {
     }
     return [...m.values()].sort((a, b) => a.count - b.count);
   })();
+  // Money already handed over this month, and what's earned but not yet paid.
+  const given = givenSoFar(wm.deductions);
+  // Pay so far covers marked days up to today (or the last day, if they leave this month).
+  const payThroughISO = (() => {
+    if (!isCurrentMonth || locked || isGrouped || wm.source === "none" || wm.missingPersonCount) return null;
+    const lastISO = worker.endDate && worker.endDate < todayISO ? worker.endDate : todayISO;
+    const marked = wm.entries.filter((e) => e.dateISO <= lastISO).map((e) => e.dateISO).sort();
+    return marked.at(-1) ?? null;
+  })();
+  const earnedNow = payThroughISO ? earnedThrough(data, worker.id, monthKey, payThroughISO) : 0;
+  const dueNow = Math.max(0, Math.round(earnedNow - s.deductionsTotal));
+  const canPayNow = !!payThroughISO && dueNow > 0;
+  const givenLine =
+    s.deductionsTotal <= 0
+      ? ""
+      : given.advances === 0
+        ? ` · after ₹${money(given.earned)} paid${given.lastThroughISO ? ` up to ${dayMonth(given.lastThroughISO)}` : ""}`
+        : given.earned === 0
+          ? ` · after ₹${money(given.advances)} advance`
+          : ` · after ₹${money(s.deductionsTotal)} already given`;
   const carriedFrom =
     wm.source === "carried" && wm.config
       ? new Date(Number(wm.config.monthKey.slice(0, 4)), Number(wm.config.monthKey.slice(5, 7)) - 1, 1).toLocaleDateString("en-IN", { month: "long" })
@@ -412,6 +457,12 @@ export default function WorkerMonthPage() {
               <p className="mt-2.5 text-[15px] text-ink-2">
                 Paid to <span className="font-semibold text-ink">{worker.name}</span>
               </p>
+              {s.deductionsTotal > 0 && (
+                <p className="mt-1 max-w-[15rem] text-[14px] text-ink-3">
+                  plus <span className="money">₹{money(s.deductionsTotal)}</span> given during the month ·{" "}
+                  <span className="money">₹{money(s.grossPayable)}</span> in all
+                </p>
+              )}
               <PaidSeal
                 stamp={settledNow}
                 date={
@@ -443,8 +494,17 @@ export default function WorkerMonthPage() {
                       : isCurrentMonth
                         ? "Payable so far"
                         : `Payable for ${monthName}`}
-                    {s.deductionsTotal > 0 && ` · after ₹${money(s.deductionsTotal)} advance`}
+                    {givenLine}
                   </p>
+                  {canPayNow && (
+                    <button
+                      type="button"
+                      onClick={() => setPayNowOpen(true)}
+                      className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-band transition hover:brightness-95"
+                    >
+                      Pay what&rsquo;s earned so far
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -762,14 +822,23 @@ export default function WorkerMonthPage() {
                     <dt>Earned</dt>
                     <dd className="money text-[16px]">₹{money(s.grossPayable)}</dd>
                   </div>
-                  {s.deductionsTotal > 0 && (
+                  {given.earned > 0 && (
+                    <div className="flex items-baseline justify-between pt-1.5 text-ink-2">
+                      <dt>
+                        Paid so far
+                        {given.lastThroughISO && <span className="num ml-2 text-[13px] text-ink-3">up to {dayMonth(given.lastThroughISO)}</span>}
+                      </dt>
+                      <dd className="money text-[16px]">−₹{money(given.earned)}</dd>
+                    </div>
+                  )}
+                  {given.advances > 0 && (
                     <div className="flex items-baseline justify-between pt-1.5 text-absent-ink">
                       <dt>Advances</dt>
-                      <dd className="money text-[16px]">−₹{money(s.deductionsTotal)}</dd>
+                      <dd className="money text-[16px]">−₹{money(given.advances)}</dd>
                     </div>
                   )}
                   <div className="mt-3 flex items-baseline justify-between border-t-2 border-ink pt-3">
-                    <dt className="text-[16px] font-semibold">{locked ? "Paid" : "Payable"}</dt>
+                    <dt className="text-[16px] font-semibold">{locked ? (s.deductionsTotal > 0 ? "Paid at month end" : "Paid") : given.earned > 0 ? "Still to pay" : "Payable"}</dt>
                     <dd className="money text-[24px] leading-none">₹{money(s.netPayable)}</dd>
                   </div>
                 </dl>
@@ -873,8 +942,30 @@ export default function WorkerMonthPage() {
         <div className="rounded-xl bg-surface-2 px-4 py-4 ring-1 ring-rule">
           <p className="money text-[34px] leading-none">₹{money(s.netPayable)}</p>
           <p className="mt-1.5 text-[15px] text-ink-3">to {worker.name} for {monthLabel(month)}</p>
+          {s.deductionsTotal > 0 && (
+            <p className="mt-1 text-[14px] text-ink-3">
+              ₹{money(s.deductionsTotal)} was already given during the month · ₹{money(s.grossPayable)} in all
+            </p>
+          )}
         </div>
       </Sheet>
+
+      {/* ── Pay what's earned so far ── */}
+      {payThroughISO && (
+        <PayEarnedSheet
+          key={`${payThroughISO}-${dueNow}`}
+          open={payNowOpen}
+          onClose={() => setPayNowOpen(false)}
+          name={worker.name}
+          monthName={monthName}
+          throughISO={payThroughISO}
+          earned={earnedNow}
+          advances={given.advances}
+          paidEarlier={given.earned}
+          due={dueNow}
+          onConfirm={(amount) => payEarned(amount, payThroughISO)}
+        />
+      )}
 
       {/* ── Unlock ── */}
       <Sheet
@@ -933,27 +1024,6 @@ export default function WorkerMonthPage() {
 
 const fmtDays = (n: number) => (n % 1 === 0 ? String(n) : n.toFixed(1));
 
-/** A flat, drawn "paid" seal — the receipt's stamp. */
-function PaidSeal({ date, stamp }: { date: string; stamp: boolean }) {
-  return (
-    <span className="absolute right-4 top-5 block -rotate-12 text-worked" aria-hidden>
-      <span className={`block rounded-full ${stamp ? "glyph-stamp" : ""}`}>
-      <svg width="88" height="88" viewBox="0 0 88 88" className="block">
-        <circle cx="44" cy="44" r="41" fill="none" stroke="currentColor" strokeWidth="2.5" />
-        <circle cx="44" cy="44" r="35" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2.5 2.5" />
-        <path className="glyph-check" d="m36 25.5 5.5 5.5 10.5-11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="44" y="53" textAnchor="middle" fill="currentColor" style={{ fontSize: 20, fontWeight: 800, letterSpacing: 2, fontStretch: "112%" }}>
-          PAID
-        </text>
-        <text x="44" y="67" textAnchor="middle" fill="currentColor" style={{ fontSize: 9.5, fontWeight: 600, letterSpacing: 1 }}>
-          {date}
-        </text>
-      </svg>
-      </span>
-    </span>
-  );
-}
-
 function BandIconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -997,7 +1067,7 @@ function Advances({
   onAdd,
   onRemove,
 }: {
-  deductions: { id: string; amount: number; note?: string; dateISO: string }[];
+  deductions: { id: string; amount: number; note?: string; dateISO: string; kind?: "advance" | "earned" }[];
   locked: boolean;
   isGrouped: boolean;
   onAdd: (amount: number, note: string) => void;
@@ -1017,7 +1087,7 @@ function Advances({
   return (
     <section aria-labelledby="adv-h" className="border-t border-rule pt-4">
       <h2 id="adv-h" className="text-[18px] font-semibold tracking-tight">
-        Advances
+        {deductions.some((d) => d.kind === "earned") ? "Given this month" : "Advances"}
       </h2>
       {isGrouped ? (
         <p className="mt-1 flex items-start gap-2 text-[14px] leading-snug text-ink-3">
@@ -1033,17 +1103,18 @@ function Advances({
               {deductions.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 border-b border-dashed border-rule py-2.5 last:border-0">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] text-ink">{d.note || "Advance"}</p>
+                    <p className="truncate text-[15px] text-ink">{d.note || (d.kind === "earned" ? "Salary paid" : "Advance")}</p>
                     <p className="text-[13px] text-ink-3">
-                      {new Date(d.dateISO + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      {d.kind === "earned" ? "paid " : ""}
+                      {dayMonth(d.dateISO)}
                     </p>
                   </div>
-                  <span className="money text-[16px] text-absent-ink">−₹{money(d.amount)}</span>
+                  <span className={`money text-[16px] ${d.kind === "earned" ? "text-ink-2" : "text-absent-ink"}`}>−₹{money(d.amount)}</span>
                   {!locked && (
                     <button
                       type="button"
                       onClick={() => onRemove(d.id)}
-                      aria-label={`Remove advance of ₹${money(d.amount)}`}
+                      aria-label={`Remove ${d.kind === "earned" ? "payment" : "advance"} of ₹${money(d.amount)}`}
                       className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-absent-tint hover:text-absent-ink"
                     >
                       <IconTrash size={17} />
@@ -1089,6 +1160,104 @@ function Advances({
         </>
       )}
     </section>
+  );
+}
+
+/** Pay salary for the days worked so far; it's taken off the month-end pay. */
+function PayEarnedSheet({
+  open,
+  onClose,
+  name,
+  monthName,
+  throughISO,
+  earned,
+  advances,
+  paidEarlier,
+  due,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  name: string;
+  monthName: string;
+  throughISO: string;
+  earned: number;
+  advances: number;
+  paidEarlier: number;
+  due: number;
+  onConfirm: (amount: number) => void;
+}) {
+  const [amount, setAmount] = useState(String(due));
+  const value = Math.round(Number(amount));
+  const valid = Number.isFinite(value) && value > 0;
+  const first = name.split(" ")[0] ?? name;
+  const range = Number(throughISO.slice(8)) === 1 ? dayMonth(throughISO) : `1–${dayMonth(throughISO)}`;
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={`Pay ${first} for ${range}?`}
+      description={`Salary for the days worked so far. It comes off what you pay at the end of ${monthName}.`}
+      footer={
+        <div className="grid grid-cols-2 gap-3">
+          <QuietButton onClick={onClose}>Cancel</QuietButton>
+          <PrimaryButton tone="worked" disabled={!valid} onClick={() => valid && onConfirm(value)}>
+            Paid ₹{valid ? money(value) : "—"}
+          </PrimaryButton>
+        </div>
+      }
+    >
+      <dl className="rounded-xl bg-surface-2 px-4 py-2 text-[15px] ring-1 ring-rule">
+        <div className="flex items-baseline justify-between gap-3 py-1.5">
+          <dt className="text-ink-2">
+            Earned <span className="num ml-1 text-[13px] text-ink-3">{range}</span>
+          </dt>
+          <dd className="money text-ink">₹{money(earned)}</dd>
+        </div>
+        {paidEarlier > 0 && (
+          <div className="flex items-baseline justify-between gap-3 py-1.5 text-ink-2">
+            <dt>Paid earlier this month</dt>
+            <dd className="money">−₹{money(paidEarlier)}</dd>
+          </div>
+        )}
+        {advances > 0 && (
+          <div className="flex items-baseline justify-between gap-3 py-1.5 text-absent-ink">
+            <dt>Advances</dt>
+            <dd className="money">−₹{money(advances)}</dd>
+          </div>
+        )}
+        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-rule py-2">
+          <dt className="font-semibold text-ink">Due now</dt>
+          <dd className="money text-[22px] leading-none text-ink">₹{money(due)}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4">
+        <Field
+          label="Amount you're paying"
+          hint={
+            !valid
+              ? "Enter what you're handing over."
+              : value < due
+                ? `₹${money(due - value)} stays due and is paid at the end of ${monthName}.`
+                : value > due
+                  ? `₹${money(value - due)} is more than earned so far. It comes off the rest of ${monthName}, like an advance.`
+                  : `Leaves ₹0 due for ${range}. Days from here on are paid at the end of ${monthName}.`
+          }
+        >
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">₹</span>
+            <input
+              inputMode="numeric"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
+              className={`${inputCls} num pl-8`}
+            />
+          </div>
+        </Field>
+      </div>
+    </Sheet>
   );
 }
 

@@ -87,6 +87,11 @@ export type Deduction = {
   amount: number; // positive number (we deduct it)
   note?: string;
 
+  // "advance" (default): money given ahead of pay. "earned": salary for days already
+  // worked, paid mid-month — `throughISO` is the last day it covers.
+  kind?: "advance" | "earned";
+  throughISO?: string; // YYYY-MM-DD
+
   createdAt: number;
   updatedAt: number;
 };

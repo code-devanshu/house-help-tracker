@@ -5,9 +5,11 @@ import { getToken } from "next-auth/jwt";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Allow Next.js internals & auth routes
+  // Allow Next.js internals, auth routes, and public share links
+  // (share links are public: the token in the URL is the access check)
   if (
     pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/share/") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"
   ) {

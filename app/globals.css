@@ -87,7 +87,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-anek), var(--font-anek-deva), ui-sans-serif, system-ui, sans-serif;
 
   --color-ground: var(--ground);
   --color-surface: var(--surface);

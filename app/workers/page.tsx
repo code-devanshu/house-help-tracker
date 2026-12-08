@@ -664,6 +664,8 @@ function RollRow({
     .filter(Boolean)
     .join(" · ");
 
+  // Some of this month's salary was already paid, so the amount is what's left.
+  const partPaid = wm.deductions.some((d) => d.kind === "earned");
   const amount =
     wm.source === "none" ? (
       <Link href={`/workers/${worker.id}?edit=salary`} className="text-[14px] font-semibold text-accent hover:underline">
@@ -716,7 +718,7 @@ function RollRow({
         <div className="hidden text-right sm:order-last sm:block">
           <div className="text-[19px] leading-none">{amount}</div>
           {wm.source !== "none" && !wm.missingPersonCount && (
-            <div className="mt-1 text-[13px] text-ink-3">{wm.locked ? "settled" : "so far"}</div>
+            <div className="mt-1 text-[13px] text-ink-3">{wm.locked ? "settled" : partPaid ? "still due" : "so far"}</div>
           )}
         </div>
 
@@ -731,7 +733,7 @@ function RollRow({
             <div className="shrink-0 text-[16px] leading-none">
               {amount}
               {wm.source !== "none" && !wm.missingPersonCount && (
-                <span className="ml-1 text-[12px] text-ink-3">{wm.locked ? "settled" : "so far"}</span>
+                <span className="ml-1 text-[12px] text-ink-3">{wm.locked ? "settled" : partPaid ? "due" : "so far"}</span>
               )}
             </div>
           </div>

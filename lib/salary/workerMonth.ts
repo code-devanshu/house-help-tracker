@@ -88,6 +88,31 @@ export function computeWorkerMonth(data: AppData, workerId: string, monthKey: st
   };
 }
 
+/**
+ * What the worker had earned from the 1st up to and including `throughISO` (before
+ * anything already paid). Days marked after it are ignored, so it never runs ahead.
+ */
+export function earnedThrough(data: AppData, workerId: string, monthKey: string, throughISO: string): number {
+  const entries = data.entries.filter((e) => !(e.workerId === workerId && e.dateISO.startsWith(monthKey) && e.dateISO > throughISO));
+  return computeWorkerMonth({ ...data, entries }, workerId, monthKey).salary.grossPayable;
+}
+
+/** Money already handed over this month, split into advances and salary paid for days worked. */
+export function givenSoFar(deductions: Deduction[]): { advances: number; earned: number; lastThroughISO?: string } {
+  let advances = 0;
+  let earned = 0;
+  let lastThroughISO: string | undefined;
+  for (const d of deductions) {
+    const amt = Number(d.amount);
+    if (!Number.isFinite(amt) || amt <= 0) continue;
+    if (d.kind === "earned") {
+      earned += amt;
+      if (d.throughISO && (!lastThroughISO || d.throughISO > lastThroughISO)) lastThroughISO = d.throughISO;
+    } else advances += amt;
+  }
+  return { advances, earned, lastThroughISO };
+}
+
 /** The worker's last day has passed: they're no longer on the daily roll. */
 export const hasLeft = (worker: Worker, todayISO: string) => !!worker.endDate && worker.endDate < todayISO;
 

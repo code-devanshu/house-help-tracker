@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Latin } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
 
@@ -8,6 +8,15 @@ const anek = Anek_Latin({
   axes: ["wdth"],
   variable: "--font-anek",
   display: "swap",
+});
+
+// Hindi on the share page; only fetched when Devanagari text is on screen.
+const anekDeva = Anek_Devanagari({
+  subsets: ["devanagari"],
+  axes: ["wdth"],
+  variable: "--font-anek-deva",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -28,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={anek.variable}>
+    <html lang="en" suppressHydrationWarning className={`${anek.variable} ${anekDeva.variable}`}>
       <head>
         {/* Anti-flash: apply stored theme before first paint */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.toggle('dark',t==='dark')})()` }} />
